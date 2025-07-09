@@ -23,6 +23,19 @@ struct Direction {
   int dCol = 0;
 };
 
+struct Tag {
+  char tag;
+}
+
+struct Attributes {
+  bool isWin;
+  bool isStop;
+  bool isPush;
+  bool isHot;
+  bool isSink;
+  bool isDefeat;
+}
+
 struct PlayerData {
   Position pos;
   Direction dir;
@@ -58,6 +71,8 @@ class Game {
   Entity nextEntity = 0;
 
   std::map<Entity, Position> positions;
+  std::map<Entity, Tag> tags;
+  std::map<Entity, Attributes> attributes;
   std::map<Entity, PlayerData> playersData;
   std::map<Entity, Renderable> renders;
   std::set<Entity> controllables;
@@ -95,10 +110,8 @@ class Game {
 
   // Reglas
   void applyRules();
-  bool wordHandler(char mapId, int row, int col);
+  bool wordHandler(int row, int col);
   void isHandler(std::vector<std::pair<int, int>> coords, char effect);
-  bool isWord(char identifier) const;
-  bool hasWord(int row, int col) const;
 
   // Efectos
   void isWin(char receiver);
@@ -107,6 +120,12 @@ class Game {
   void isHot(char receiver);
   void isSink(char receiver);
   void isDefeat(char receiver);
+
+  // Utility
+  bool isWord(char identifier) const;
+  bool hasWord(int row, int col) const;
+  Entity idFromPos(int row, int col) const;
+  char tagFromPos(int row, int col) const;
 };
 
 #endif  // GAME_HPP
