@@ -1,0 +1,24 @@
+5 10 64 64
+
+e e e e e e e e e e 
+e e e e e e e e e e 
+e e e e e e e e e e 
+e e e e e e e e e e 
+e e e e e e e e e e 
+
+01
+02 03 r
+
+02 02
+
+03
+BABA is YOU
+ROCK is PUSH
+WALL is STOP
+
+e 90  
+w 99
+g 41
+r 07
+p 53
+
