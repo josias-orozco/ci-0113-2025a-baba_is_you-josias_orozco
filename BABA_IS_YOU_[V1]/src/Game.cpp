@@ -1,4 +1,5 @@
 #include "Game.hpp"
+#include <cctype>
 
 void Game::init() {
   this->title = "BABA IS YOU";
@@ -249,4 +250,197 @@ void Game::drawTile(int id, int row, int col) {
 
   Vector2 origin = {0.0f, 0.0f};
   DrawTexturePro(this->tiles.texture, src, dst, origin, 0, WHITE);
+}
+
+bool Game::wordHandler(char mapId, int row, int col) {
+  if (!this->hasWord(row, col)) return false;
+
+  // Agrega la posicion inicial.
+  std::vector<std::pair<int, int>> coords;
+  coords.push_back({row, col});
+
+  // Verifica ANDs hacia la derecha.
+  int c = col;
+  while (true) {
+    if (c + 2 < map[0].size() && this->map[row][c + 1] == 'A'
+      && isWord(this->map[row][c + 2])) {
+      coords.push_back({row, c + 2});
+      c += 2;
+    } else {
+      break;
+    }
+  }
+
+  // Verifica si hay un is hacia la derecha posterior a las cadenas de ANDs.
+  if (c + 3 < map[0].size() &&
+    this->map[row][c + 1] == 'I' &&
+    this->isWord(this->map[row][c + 2])) {
+    this->isHandler(coords, this->map[row][c + 2]);
+
+    return true;
+  }
+
+  // Si falla hacia la derecha, verifica hacia abajo.
+  coords.clear();
+  coords.push_back({row, col});
+  int r = row;
+  while (true) {
+    if (r + 2 < map.size() && this->map[r + 1][col] == 'A'
+      && isWord(this->map[r + 2][col])) {
+      coords.push_back({r + 2, col});
+      r += 2;
+    } else {
+      break;
+    }
+  }
+
+  // Verifica si hay un is hacia abajo posterior a las cadenas de ANDs.
+  if (r + 3 < map.size() &&
+    this->map[row][c + 1] == 'I' &&
+    this->isWord(this->map[r + 2][col])) {
+    this->isHandler(coords, this->map[r + 2][col]);
+
+    return true;
+  }
+
+  return false;
+}
+
+void Game::isHandler(std::vector<std::pair<int, int>> coords, char effect) {
+  if (effect == 'W') {
+    for (size_t i = 0; i < coords.size(); ++i) {
+      int row = coords[i].first;
+      int col = coords[i].second;
+      char receiver = this->map[row][col];
+      this->isWin(receiver);
+    }
+  } else if (effect == 'X') {
+    int row = coords[i].first;
+    int col = coords[i].second;
+    char receiver = this->map[row][col];
+    this->isStop(receiver);
+  } else if (effect == 'P') {
+    int row = coords[i].first;
+    int col = coords[i].second;
+    char receiver = this->map[row][col];
+    this->isPush(receiver);
+  } else if (effect == 'H') {
+    int row = coords[i].first;
+    int col = coords[i].second;
+    char receiver = this->map[row][col];
+    this->isHot(receiver);
+  } else if (effect == 'S') {
+    int row = coords[i].first;
+    int col = coords[i].second;
+    char receiver = this->map[row][col];
+    this->isSink(receiver);
+  } else if (effect == 'D') {
+    int row = coords[i].first;
+    int col = coords[i].second;
+    char receiver = this->map[row][col];
+    this->isDefeat(receiver);
+  }
+}
+
+bool Game::isWord(char identifier) const {
+}
+
+bool Game::hasWord(int row, int col) const {
+  return this->isWord(this->map[row][col]);
+}
+
+void Game::isWin(char receiver) {
+  for (size_t i = 0; i < this->map.size(); ++i) {
+    for (size_t j = 0; j < this->map[0].size(); ++j) {
+      if (this->map[i][j] == receiver) {
+        for (std::map<Entity, Position>::iterator it
+          = this->positions.begin(); it != this->positions.end(); ++it) {
+          if (it->second.row == static_cast<int>(i)
+            && it->second.col == static_cast<int>(j)) {
+              properties[it->first].isWin = true;
+          }
+        }
+      }
+    }
+  }
+}
+
+void Game::isStop(char receiver) {
+  for (size_t i = 0; i < this->map.size(); ++i) {
+    for (size_t j = 0; j < this->map[0].size(); ++j) {
+      if (this->map[i][j] == receiver) {
+        for (std::map<Entity, Position>::iterator it
+          = this->positions.begin(); it != this->positions.end(); ++it) {
+          if (it->second.row == static_cast<int>(i)
+            && it->second.col == static_cast<int>(j)) {
+              properties[it->first].isStop = true;
+          }
+        }
+      }
+    }
+  }
+}
+
+void Game::isPush(char receiver) {
+  for (size_t i = 0; i < this->map.size(); ++i) {
+    for (size_t j = 0; j < this->map[0].size(); ++j) {
+      if (this->map[i][j] == receiver) {
+        for (std::map<Entity, Position>::iterator it
+          = this->positions.begin(); it != this->positions.end(); ++it) {
+          if (it->second.row == static_cast<int>(i)
+            && it->second.col == static_cast<int>(j)) {
+              properties[it->first].isPush = true;
+          }
+        }
+      }
+    }
+  }
+}
+
+void Game::isHot(char receiver) {
+  for (size_t i = 0; i < this->map.size(); ++i) {
+    for (size_t j = 0; j < this->map[0].size(); ++j) {
+      if (this->map[i][j] == receiver) {
+        for (std::map<Entity, Position>::iterator it
+          = this->positions.begin(); it != this->positions.end(); ++it) {
+          if (it->second.row == static_cast<int>(i)
+            && it->second.col == static_cast<int>(j)) {
+              properties[it->first].isPush = true;
+          }
+        }
+      }
+    }
+  }
+}
+
+void Game::isSink(char receiver) {
+  for (size_t i = 0; i < this->map.size(); ++i) {
+    for (size_t j = 0; j < this->map[0].size(); ++j) {
+      if (this->map[i][j] == receiver) {
+        for (std::map<Entity, Position>::iterator it
+          = this->positions.begin(); it != this->positions.end(); ++it) {
+          if (it->second.row == static_cast<int>(i)
+            && it->second.col == static_cast<int>(j)) {
+              properties[it->first].isSink = true;
+          }
+        }
+      }
+    }
+  }
+}
+
+void Game::isDefeat(char receiver) {
+  for (size_t i = 0; i < this->map.size(); ++i) {
+    for (size_t j = 0; j < this->map[0].size(); ++j) {
+      if (this->map[i][j] == receiver) {
+        for (std::map<Entity, Position>::iterator it
+          = this->positions.begin(); it != this->positions.end(); ++it) {
+          if (it->second.row == static_cast<int>(i)
+            && it->second.col == static_cast<int>(j)) {
+              properties[it->first].isDefeat = true;
+          }
+        }
+      }
+    }
+  }
 }

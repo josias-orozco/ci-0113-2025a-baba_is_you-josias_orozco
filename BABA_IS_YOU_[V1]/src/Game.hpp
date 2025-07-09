@@ -73,23 +73,40 @@ class Game {
  private:
   inline Entity createEntity() { return this->nextEntity++; }
 
+  // Cargar nivel
   void loadLevel(const std::string& filename);
   void loadTextures();
 
+  // Input
   void handleInput();
   void update();
   void updatePlayerDir(Entity e, int dRow, int dCol);
   void updatePlayerPos(Entity e);
 
+  // Drawing
   void draw();
   void drawMap();
   void drawControllables();
   void drawTile(int spriteId, int row, int col);
 
-  void saveGameState() {} // sin implementar
-  void undoGameState() {} // sin implementar
+  // Gestor de estados previos.
+  void saveGameState() {}  // sin implementar
+  void undoGameState() {}  // sin implementar
 
+  // Reglas
   void applyRules();
+  bool wordHandler(char mapId, int row, int col);
+  void isHandler(std::vector<std::pair<int, int>> coords, char effect);
+  bool isWord(char identifier) const;
+  bool hasWord(int row, int col) const;
+
+  // Efectos
+  void isWin(char receiver);
+  void isStop(char receiver);
+  void isPush(char receiver);
+  void isHot(char receiver);
+  void isSink(char receiver);
+  void isDefeat(char receiver);
 };
 
 #endif  // GAME_HPP
