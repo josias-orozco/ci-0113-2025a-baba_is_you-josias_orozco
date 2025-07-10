@@ -1,3 +1,5 @@
+// Copyright 2025 Josías Orozco <josias.orozco@ucr.ac.cr>
+// Esteban Higuera <esteban.higuera@ucr.ac.cr> CC-BY-4.0
 #ifndef GAME_HPP
 #define GAME_HPP
 
@@ -28,6 +30,7 @@ struct Tag {
 };
 
 struct Attributes {
+  bool isInert = true;
   bool isYou = false;
   bool isWin = false;
   bool isStop = false;
@@ -151,7 +154,8 @@ class Game {
   // Reglas
   void applyRules();
   void wordHandler(int row, int col);
-  void isHandler(const std::vector<std::pair<int, int>>& coords, const std::string& effect);
+  void isHandler(const std::vector<std::pair<int, int>>& coords,
+    const std::string& effect);
 
   // Efectos
   void isWin(const std::string& receiver);
@@ -169,6 +173,7 @@ class Game {
   void printContainers() const;
   std::string wordToProperty(const std::string& word);
   bool inBoundaries(int row, int col);
+  std::string extractWord(const std::vector<std::string>& list);
 };
 
 #endif  // GAME_HPP
