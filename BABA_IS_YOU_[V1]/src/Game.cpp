@@ -13,7 +13,7 @@ void Game::init() {
 
   InitWindow(this->screenW, this->screenH, this->title.c_str());
   SetTargetFPS(this->fps);
-  this->loadLevel("./assets/data/level_01.txt");
+  this->loadLevel("./assets/data/level01.txt");
   this->loadTextures();
   this->printContainers();
 }
