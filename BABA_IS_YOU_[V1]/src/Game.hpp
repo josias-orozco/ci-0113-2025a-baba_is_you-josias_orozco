@@ -24,17 +24,18 @@ struct Direction {
 };
 
 struct Tag {
-  char tag;
-}
+  std::string tag;
+};
 
 struct Attributes {
-  bool isWin;
-  bool isStop;
-  bool isPush;
-  bool isHot;
-  bool isSink;
-  bool isDefeat;
-}
+  bool isYou = false;
+  bool isWin = false;
+  bool isStop = false;
+  bool isPush = false;
+  bool isHot = false;
+  bool isSink = false;
+  bool isDefeat = false;
+};
 
 struct PlayerData {
   Position pos;
@@ -44,8 +45,6 @@ struct PlayerData {
 struct Renderable {
   int spriteId;
 };
-
-struct PlayerTag {};
 
 struct TileData {
   Texture2D texture;
@@ -57,6 +56,7 @@ struct TileData {
 
 class Game {
  private:
+  // SCREEN
   std::string title = "";
   int screenW = 0;
   int screenH = 0;
@@ -64,12 +64,17 @@ class Game {
   int cellH = 0;
   int fps = 0;
 
+  // INPUT
   bool keyWasPressed = false;
 
+  // SPRITE's data
   TileData tiles;
-  std::map<char, int> tileIDs;
+  std::map<std::string, int> tileIDs;
+
+  // ENTITY
   Entity nextEntity = 0;
 
+  // COMPONENTS
   std::map<Entity, Position> positions;
   std::map<Entity, Tag> tags;
   std::map<Entity, Attributes> attributes;
@@ -77,8 +82,19 @@ class Game {
   std::map<Entity, Renderable> renders;
   std::set<Entity> controllables;
 
-  std::vector<std::vector<char>> map;
-  std::vector<std::pair<std::string, std::string>> rules;
+  // MAP
+  std::vector<std::vector<std::string>> map;
+
+  // RULES
+  std::map<std::string, std::string> rules;
+
+  // Mapeo de palabras a tags (si lo necesitas, puedes cambiar char por std::string)
+  std::map<std::string, std::string> wordToEntityTag = {
+    {"BABA", "b"},
+    {"ROCK", "r"},
+    {"WALL", "w"},
+    {"FLAG", "f"}
+  };
 
  public:
   void init();
@@ -94,9 +110,18 @@ class Game {
 
   // Input
   void handleInput();
-  void update();
-  void updatePlayerDir(Entity e, int dRow, int dCol);
-  void updatePlayerPos(Entity e);
+
+  // Movimiento y lógica
+  void update();  // actualiza la lógica del juego según input
+  void updatePlayerDir(Entity e, int dRow, int dCol);  // cambia dirección
+  void updatePlayerPos(Entity e);  // mueve jugador a la nueva posición
+  bool canMoveChain(int row, int col, int dRow, int dCol);  // chequea si puede mover cadena (push)
+  void moveChain(int row, int col, int dRow, int dCol);     // mueve recursivamente cadena de objetos
+  void rebuildMapFromPositions();  // reconstruye el mapa 2D de strings según posiciones y tags
+
+  bool isObject(int row, int col) const;  // si hay objeto en la celda (distinto de EMPTY)
+  bool isText(int row, int col) const;    // si el objeto es un texto (tag termina en _t)
+  bool willMoveText(int row, int col, int dRow, int dCol) const;
 
   // Drawing
   void draw();
@@ -105,27 +130,30 @@ class Game {
   void drawTile(int spriteId, int row, int col);
 
   // Gestor de estados previos.
-  void saveGameState() {}  // sin implementar
-  void undoGameState() {}  // sin implementar
+  void saveGameState();  // puedes dejar sin implementar o implementar después
+  void undoGameState();
 
   // Reglas
   void applyRules();
-  bool wordHandler(int row, int col);
-  void isHandler(std::vector<std::pair<int, int>> coords, char effect);
+  void wordHandler(int row, int col);
+  void isHandler(const std::vector<std::pair<int, int>>& coords, const std::string& effect);
 
   // Efectos
-  void isWin(char receiver);
-  void isStop(char receiver);
-  void isPush(char receiver);
-  void isHot(char receiver);
-  void isSink(char receiver);
-  void isDefeat(char receiver);
+  void isWin(const std::string& receiver);
+  void isStop(const std::string& receiver);
+  void isPush(const std::string& receiver);
+  void isHot(const std::string& receiver);
+  void isSink(const std::string& receiver);
+  void isDefeat(const std::string& receiver);
 
   // Utility
-  bool isWord(char identifier) const;
+  bool isWord(const std::string& identifier) const;
   bool hasWord(int row, int col) const;
   Entity idFromPos(int row, int col) const;
-  char tagFromPos(int row, int col) const;
+  std::string tagFromPos(int row, int col) const;
+  void printContainers() const;
+  std::string wordToProperty(const std::string& word);
+
 };
 
 #endif  // GAME_HPP
