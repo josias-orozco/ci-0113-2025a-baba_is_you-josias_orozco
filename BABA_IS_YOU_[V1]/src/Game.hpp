@@ -54,6 +54,17 @@ struct TileData {
   int height;
 };
 
+struct GameState {
+  std::map<Entity, Position> positions;
+  std::map<Entity, Tag> tags;
+  std::map<Entity, Attributes> attributes;
+  std::map<Entity, PlayerData> playersData;
+  std::map<Entity, Renderable> renders;
+  std::set<Entity> controllables;
+  std::map<std::string, std::string> rules;
+  std::vector<std::vector<std::string>> map;
+};
+
 class Game {
  private:
   // SCREEN
@@ -87,6 +98,10 @@ class Game {
 
   // RULES
   std::map<std::string, std::string> rules;
+
+  // GameState
+  std::vector<GameState> history;
+
 
   // Mapeo de palabras a tags (si lo necesitas, puedes cambiar char por std::string)
   std::map<std::string, std::string> wordToEntityTag = {
@@ -153,7 +168,7 @@ class Game {
   std::string tagFromPos(int row, int col) const;
   void printContainers() const;
   std::string wordToProperty(const std::string& word);
-
+  bool inBoundaries(int row, int col);
 };
 
 #endif  // GAME_HPP

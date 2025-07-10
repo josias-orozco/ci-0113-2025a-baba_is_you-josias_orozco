@@ -138,6 +138,7 @@ void Game::handleInput() {
 
 void Game::update() {
   if (!keyWasPressed) return;
+  saveGameState();
 
   bool anyTextMoved = false;
 
@@ -148,8 +149,7 @@ void Game::update() {
     int newRow = pos.row + pdata.dir.dRow;
     int newCol = pos.col + pdata.dir.dCol;
 
-    if (newRow < 0 || newRow >= (int)map.size() ||
-      newCol < 0 || newCol >= (int)map[0].size()) {
+    if (!inBoundaries(newRow, newCol)) {
       continue;
     }
 
@@ -227,7 +227,7 @@ bool Game::willMoveText(int row, int col, int dRow, int dCol) const {
     if (e == -1) return false;
 
     std::string tag = tags.at(e).tag;
-    bool isTextEntity = tag.size() > 2 && tag.compare(tag.size() - 2, 2, "_t") == 0;
+    bool isTextEntity = isText(r, c);
     bool isPushable = (attributes.count(e) && attributes.at(e).isPush) || isTextEntity;
 
     if (isTextEntity) return true;
@@ -242,47 +242,49 @@ bool Game::willMoveText(int row, int col, int dRow, int dCol) const {
 }
 
 bool Game::canMoveChain(int row, int col, int dRow, int dCol) {
-  if (row < 0 || row >= (int)map.size() || col < 0 || col >= (int)map[0].size()) {
-    return false;  // Fuera de mapa
-  }
+  if (!inBoundaries(row, col)) return false;
 
   Entity e = idFromPos(row, col);
-  if (e == -1) return true; // No hay entidad, se puede mover
+  if (e == -1) return true; // Celda vacía
 
-  // Si es texto, siempre es pushable
   std::string tag = tags.at(e).tag;
-  bool isTextEntity = tag.size() > 2 && tag.compare(tag.size() - 2, 2, "_t") == 0;
+  bool isTextEntity = isText(row, col);
   bool isPushable = (attributes.count(e) && attributes.at(e).isPush) || isTextEntity;
   bool isStop = attributes.count(e) && attributes.at(e).isStop;
 
   if (isStop) return false;
+
   if (isPushable) {
     int nextRow = row + dRow;
     int nextCol = col + dCol;
     return canMoveChain(nextRow, nextCol, dRow, dCol);
   }
 
-  // Si no es ni push ni stop, se puede superponer
+  // Caso especial: permitir superposición con objetos no push ni stop ni controlables
+  if (!controllables.count(e)) {
+    return true;
+  }
+
+  // Si es otro controlable, permitir superposición también
   return true;
 }
 
 void Game::moveChain(int row, int col, int dRow, int dCol) {
   Entity e = idFromPos(row, col);
-  if (e == -1) return; // no hay objeto
+  if (e == -1) return;
 
   int newRow = row + dRow;
   int newCol = col + dCol;
+  if (!inBoundaries(newRow, newCol)) return;
 
-  if (newRow < 0 || newRow >= (int)map.size() || newCol < 0 || newCol >= (int)map[0].size()) return;
-
-  std::string tag = tags.at(e).tag;
-  bool isTextEntity = tag.size() > 2 && tag.compare(tag.size() - 2, 2, "_t") == 0;
+  bool isTextEntity = isText(row, col);
   bool isPushable = (attributes.count(e) && attributes[e].isPush) || isTextEntity;
 
+  // Si hay otra entidad en destino y es pushable, empujarla
   if (isObject(newRow, newCol)) {
     Entity target = idFromPos(newRow, newCol);
     if (target != -1) {
-      bool isTargetText = tags.at(target).tag.size() > 2 && tags.at(target).tag.compare(tags.at(target).tag.size() - 2, 2, "_t") == 0;
+      bool isTargetText = isText(newRow, newCol);
       bool isTargetPush = (attributes.count(target) && attributes[target].isPush) || isTargetText;
       if (isTargetPush) {
         moveChain(newRow, newCol, dRow, dCol);
@@ -290,8 +292,11 @@ void Game::moveChain(int row, int col, int dRow, int dCol) {
     }
   }
 
-  positions[e].row = newRow;
-  positions[e].col = newCol;
+  // Solo mover si esta entidad es pushable o un controlable
+  if (isPushable || controllables.count(e)) {
+    positions[e].row = newRow;
+    positions[e].col = newCol;
+  }
 }
 
 void Game::rebuildMapFromPositions() {
@@ -690,12 +695,39 @@ std::string Game::wordToProperty(const std::string& word) {
   return "";
 }
 
-//TODO(us) Implementar el metodo saveGameState
 void Game::saveGameState() {
-  // Por ahora vacío o puedes implementar la lógica más adelante
+  GameState snapshot;
+  snapshot.positions = positions;
+  snapshot.tags = tags;
+  snapshot.attributes = attributes;
+  snapshot.playersData = playersData;
+  snapshot.renders = renders;
+  snapshot.controllables = controllables;
+  snapshot.rules = rules;
+  snapshot.map = map;
+
+  history.push_back(snapshot);
 }
 
-//TODO(us) Implementar el metodo undo
 void Game::undoGameState() {
-  // Por ahora vacío o puedes implementar la lógica más adelante
+  if (history.empty()) return;
+
+  GameState snapshot = history.back();
+  history.pop_back();
+
+  positions = snapshot.positions;
+  tags = snapshot.tags;
+  attributes = snapshot.attributes;
+  playersData = snapshot.playersData;
+  renders = snapshot.renders;
+  controllables = snapshot.controllables;
+  rules = snapshot.rules;
+  map = snapshot.map;
+}
+
+bool Game::inBoundaries(int row, int col) {
+  if (row < 0 || row >= (int)map.size() || col < 0 || col >= (int)map[0].size()) {
+    return false;
+  }
+  return true;
 }
