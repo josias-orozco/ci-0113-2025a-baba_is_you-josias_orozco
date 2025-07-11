@@ -465,7 +465,6 @@ void Game::applyRules() {
       objectTag = subject.substr(0, subject.size() - 2);
     }
 
-
     // Manejar casos.
     for (const auto& [e, tag] : tags) {
       if (tag.tag == objectTag) {
@@ -546,110 +545,6 @@ void Game::wordHandler(int row, int col) {
 }
 
 
-//* Efectos */
-void Game::isWin(const std::string& receiver) {
-  for (size_t i = 0; i < map.size(); ++i) {
-    for (size_t j = 0; j < map[0].size(); ++j) {
-      std::vector<Entity> ids = idFromPos(i, j);
-
-      for (size_t k = 0; k < ids.size(); ++k) {
-        Entity id = ids[static_cast<int>(k)];
-        std::string tag = this->tags[id].tag;
-
-        if (tag == receiver) {
-          attributes[id].isWin = true;
-        }
-      }
-    }
-  }
-}
-
-void Game::isStop(const std::string& receiver) {
-  for (size_t i = 0; i < map.size(); ++i) {
-    for (size_t j = 0; j < map[0].size(); ++j) {
-      std::vector<Entity> ids = idFromPos(i, j);
-
-      for (size_t k = 0; k < ids.size(); ++k) {
-        Entity id = ids[static_cast<int>(k)];
-        std::string tag = this->tags[id].tag;
-
-        if (tag == receiver) {
-          attributes[id].isStop = true;
-        }
-      }
-    }
-  }
-}
-
-void Game::isPush(const std::string& receiver) {
-  for (size_t i = 0; i < map.size(); ++i) {
-    for (size_t j = 0; j < map[0].size(); ++j) {
-      std::vector<Entity> ids = idFromPos(i, j);
-
-      for (size_t k = 0; k < ids.size(); ++k) {
-        Entity id = ids[static_cast<int>(k)];
-        std::string tag = this->tags[id].tag;
-
-        if (tag == receiver) {
-          attributes[id].isPush = true;
-        }
-      }
-    }
-  }
-}
-
-void Game::isHot(const std::string& receiver) {
-  for (size_t i = 0; i < map.size(); ++i) {
-    for (size_t j = 0; j < map[0].size(); ++j) {
-      std::vector<Entity> ids = idFromPos(i, j);
-
-      for (size_t k = 0; k < ids.size(); ++k) {
-        Entity id = ids[static_cast<int>(k)];
-        std::string tag = this->tags[id].tag;
-
-        if (tag == receiver) {
-          attributes[id].isHot = true;
-        }
-      }
-    }
-  }
-}
-
-void Game::isSink(const std::string& receiver) {
-  for (size_t i = 0; i < map.size(); ++i) {
-    for (size_t j = 0; j < map[0].size(); ++j) {
-      std::vector<Entity> ids = idFromPos(i, j);
-
-      for (size_t k = 0; k < ids.size(); ++k) {
-        Entity id = ids[static_cast<int>(k)];
-        std::string tag = this->tags[id].tag;
-
-        if (tag == receiver) {
-          attributes[id].isSink = true;
-        }
-      }
-    }
-  }
-}
-
-void Game::isDefeat(const std::string& receiver) {
-  for (size_t i = 0; i < map.size(); ++i) {
-    for (size_t j = 0; j < map[0].size(); ++j) {
-      std::vector<Entity> ids = idFromPos(i, j);
-
-      for (size_t k = 0; k < ids.size(); ++k) {
-        Entity id = ids[static_cast<int>(k)];
-        std::string tag = this->tags[id].tag;
-
-        if (tag == receiver) {
-          attributes[id].isDefeat = true;
-        }
-      }
-    }
-  }
-}
-
-
 //* Utility */
 bool Game::isWord(const std::string& identifier) const {
   static const std::set<std::string> wordSet = {
@@ -724,7 +619,7 @@ std::string Game::extractWord(int row, int col) const {
   return "EMPTY";
 }
 
-std::string Game::wordToProperty(const std::string& word) {
+std::string Game::wordToProperty(const std::string& word) const {
   if (word == "YOU_t") return "YOU";
   if (word == "WIN_t") return "WIN";
   if (word == "STOP_t") return "STOP";
@@ -735,7 +630,7 @@ std::string Game::wordToProperty(const std::string& word) {
   return "";
 }
 
-bool Game::inBoundaries(int row, int col) {
+bool Game::inBoundaries(int row, int col) const {
   if (row < 0 || row >= (int)map.size() || col < 0
     || col >= (int)map[0].size()) {
     return false;

@@ -115,13 +115,6 @@ class Game {
   // GameState
   std::vector<GameState> history;
 
-  std::map<std::string, std::string> wordToEntityTag = {
-    {"BABA", "b"},
-    {"ROCK", "r"},
-    {"WALL", "w"},
-    {"FLAG", "f"}
-  };
-
  public:
   void init();
   void run();
@@ -158,14 +151,6 @@ class Game {
   // Manejo de reglas
   void applyRules();
   void wordHandler(int row, int col);
-
-  // Efectos
-  void isWin(const std::string& receiver);
-  void isStop(const std::string& receiver);
-  void isPush(const std::string& receiver);
-  void isHot(const std::string& receiver);
-  void isSink(const std::string& receiver);
-  void isDefeat(const std::string& receiver);
 
   // Utility
   bool isWord(const std::string& identifier) const;
