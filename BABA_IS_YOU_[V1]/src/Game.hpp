@@ -12,23 +12,29 @@
 #include <sstream>
 #include <utility>
 #include <iostream>
+#include <cctype>
+#include <tuple>
 
 using Entity = int;
 
+// Componente de posición
 struct Position {
   int row;
   int col;
 };
 
+// Componente de dirección
 struct Direction {
   int dRow = 0;
   int dCol = 0;
 };
 
+// Componente de etiqueta
 struct Tag {
   std::string tag;
 };
 
+// Componente de atributos
 struct Attributes {
   bool isInert = true;
   bool isYou = false;
@@ -40,15 +46,18 @@ struct Attributes {
   bool isDefeat = false;
 };
 
+// Componente de datos de jugador
 struct PlayerData {
   Position pos;
   Direction dir;
 };
 
+// Componente de renderizado
 struct Renderable {
   int spriteId;
 };
 
+// Componente de datos de tile
 struct TileData {
   Texture2D texture;
   int rows;
@@ -57,6 +66,7 @@ struct TileData {
   int height;
 };
 
+// Componente de estado del juego
 struct GameState {
   std::map<Entity, Position> positions;
   std::map<Entity, Tag> tags;
@@ -70,7 +80,7 @@ struct GameState {
 
 class Game {
  private:
-  // SCREEN
+  // Screen
   std::string title = "";
   int screenW = 0;
   int screenH = 0;
@@ -78,17 +88,17 @@ class Game {
   int cellH = 0;
   int fps = 0;
 
-  // INPUT
+  // Input
   bool keyWasPressed = false;
 
-  // SPRITE's data
+  // Sprite data
   TileData tiles;
   std::map<std::string, int> tileIDs;
 
-  // ENTITY
+  // Entity
   Entity nextEntity = 0;
 
-  // COMPONENTS
+  // Components
   std::map<Entity, Position> positions;
   std::map<Entity, Tag> tags;
   std::map<Entity, Attributes> attributes;
@@ -96,17 +106,15 @@ class Game {
   std::map<Entity, Renderable> renders;
   std::set<Entity> controllables;
 
-  // MAP
+  // Map
   std::vector<std::vector<std::string>> map;
 
-  // RULES
+  // Rules
   std::map<std::string, std::string> rules;
 
   // GameState
   std::vector<GameState> history;
 
-
-  // Mapeo de palabras a tags (si lo necesitas, puedes cambiar char por std::string)
   std::map<std::string, std::string> wordToEntityTag = {
     {"BABA", "b"},
     {"ROCK", "r"},
@@ -122,24 +130,20 @@ class Game {
  private:
   inline Entity createEntity() { return this->nextEntity++; }
 
-  // Cargar nivel
-  void loadLevel(const std::string& filename);
+  // Carga de nivel
   void loadTextures();
+  void loadLevel(const std::string& filename);
 
   // Input
   void handleInput();
 
   // Movimiento y lógica
-  void update();  // actualiza la lógica del juego según input
-  void updatePlayerDir(Entity e, int dRow, int dCol);  // cambia dirección
-  void updatePlayerPos(Entity e);  // mueve jugador a la nueva posición
-  bool canMoveChain(int row, int col, int dRow, int dCol);  // chequea si puede mover cadena (push)
-  void moveChain(int row, int col, int dRow, int dCol, std::set<Entity>& moved);    // mueve recursivamente cadena de objetos
-  void rebuildMapFromPositions();  // reconstruye el mapa 2D de strings según posiciones y tags
-
-  bool isObject(int row, int col) const;  // si hay objeto en la celda (distinto de EMPTY)
-  bool isText(int row, int col) const;    // si el objeto es un texto (tag termina en _t)
+  void update();
+  void updatePlayerDir(Entity e, int dRow, int dCol);
   bool willMoveText(int row, int col, int dRow, int dCol) const;
+  bool canMoveChain(int row, int col, int dRow, int dCol);
+  void moveChain(int row, int col, int dRow, int dCol, std::set<Entity>* moved);
+  void rebuildMapFromPositions();
 
   // Drawing
   void draw();
@@ -147,15 +151,13 @@ class Game {
   void drawControllables();
   void drawTile(int spriteId, int row, int col);
 
-  // Gestor de estados previos.
-  void saveGameState();  // puedes dejar sin implementar o implementar después
+  // Gestor de estados previos
+  void saveGameState();
   void undoGameState();
 
-  // Reglas
+  // Manejo de reglas
   void applyRules();
   void wordHandler(int row, int col);
-  void isHandler(const std::vector<std::pair<int, int>>& coords,
-    const std::string& effect);
 
   // Efectos
   void isWin(const std::string& receiver);
@@ -167,13 +169,14 @@ class Game {
 
   // Utility
   bool isWord(const std::string& identifier) const;
-  bool hasWord(int row, int col) const;
+  bool isObject(int row, int col) const;
+  bool isText(int row, int col) const;
   std::vector<Entity> idFromPos(int row, int col) const;
   std::vector<std::string> tagFromPos(int row, int col) const;
-  void printContainers() const;
-  std::string wordToProperty(const std::string& word);
-  bool inBoundaries(int row, int col);
+  std::string wordToProperty(const std::string& word) const;
   std::string extractWord(int row, int col) const;
+  bool inBoundaries(int row, int col) const;
+  void printContainers() const;
 };
 
 #endif  // GAME_HPP

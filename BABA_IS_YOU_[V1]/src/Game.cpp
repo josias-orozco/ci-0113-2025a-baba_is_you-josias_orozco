@@ -1,10 +1,8 @@
 // Copyright 2025 Josías Orozco <josias.orozco@ucr.ac.cr>
 // Esteban Higuera <esteban.higuera@ucr.ac.cr> CC-BY-4.0
 #include "Game.hpp"
-#include <cctype>
-#include <tuple>
 
-
+//* Métodos principales */
 void Game::init() {
   this->title = "BABA IS YOU";
   this->screenW = 500;
@@ -30,6 +28,8 @@ void Game::destroy() {
   CloseWindow();
 }
 
+
+//* Carga de nivel */
 void Game::loadTextures() {
   Image image = LoadImage("./assets/images/sprite_sheet.png");
   tiles.texture = LoadTextureFromImage(image);
@@ -122,6 +122,8 @@ void Game::loadLevel(const std::string& filename) {
   applyRules();
 }
 
+
+//* Input */
 void Game::handleInput() {
   if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) {
     keyWasPressed = true;
@@ -140,6 +142,8 @@ void Game::handleInput() {
   }
 }
 
+
+//* Lógica de movimiento */
 void Game::update() {
   if (!keyWasPressed) return;
   saveGameState();
@@ -164,7 +168,7 @@ void Game::update() {
     }
 
     if (canMoveChain(newRow, newCol, pdata.dir.dRow, pdata.dir.dCol)) {
-      moveChain(pos.row, pos.col, pdata.dir.dRow, pdata.dir.dCol, moved);
+      moveChain(pos.row, pos.col, pdata.dir.dRow, pdata.dir.dCol, &moved);
 
       // Después del movimiento, reconstruir mapa
       if (!moved.empty()) {
@@ -197,32 +201,6 @@ void Game::updatePlayerDir(Entity e, int dRow, int dCol) {
     playersData[e].dir.dRow = dRow;
     playersData[e].dir.dCol = dCol;
   }
-}
-
-bool Game::isObject(int row, int col) const {
-  // Devuelve true si hay cualquier entidad en la celda (excepto EMPTY)
-  for (const auto& [e, pos] : positions) {
-    if (pos.row == row && pos.col == col) {
-      std::string tag = tags.at(e).tag;
-      if (tag != "EMPTY") {
-        return true;
-      }
-    }
-  }
-  return false;
-}
-
-bool Game::isText(int row, int col) const {
-  // Devuelve true si la entidad en esa celda tiene tag terminado en "_t"
-  for (const auto& [e, pos] : positions) {
-    if (pos.row == row && pos.col == col) {
-      std::string tag = tags.at(e).tag;
-      if (tag.size() > 2 && tag.compare(tag.size() - 2, 2, "_t") == 0) {
-        return true;
-      }
-    }
-  }
-  return false;
 }
 
 bool Game::willMoveText(int row, int col, int dRow, int dCol) const {
@@ -298,16 +276,20 @@ bool Game::canMoveChain(int row, int col, int dRow, int dCol) {
 }
 
 void Game::moveChain(int row, int col, int dRow, int dCol,
-  std::set<Entity>& moved) {
+  std::set<Entity>* moved) {
+  // Extrae las entidades de la posición inicial.
   std::vector<Entity> entities = idFromPos(row, col);
   if (entities.empty()) return;
 
+  // Determina cual es la siguiente posición.
   int newRow = row + dRow;
   int newCol = col + dCol;
   if (!inBoundaries(newRow, newCol)) return;
 
+  // Verifica quienes se van a mover.
+  // Se verifica a sí mismo y las entidades afectadas por el movimiento.
   for (Entity e : entities) {
-    if (moved.count(e)) continue;
+    if (moved->count(e)) continue;
     if (attributes.count(e) && attributes[e].isInert) continue;
 
     bool isTextEntity = isText(row, col);
@@ -329,10 +311,35 @@ void Game::moveChain(int row, int col, int dRow, int dCol,
       }
     }
 
-    if (isPushable || controllables.count(e)) {
+    // Maneja el caso en donde un controlable se superpone a una palabra.
+    // Evita que se "trague" a la palabra y se mueva junto a ella.
+    bool isControllable = controllables.count(e);
+    bool shouldMove = false;
+
+    if (isControllable) {
+      shouldMove = true;
+    } else if (isPushable) {
+      // Revisa si NO hay entidades controlables en la celda además de sí misma.
+      std::vector<Entity> others = idFromPos(row, col);
+      bool hasControllableAbove = false;
+
+      for (Entity other : others) {
+        if (other != e && controllables.count(other)) {
+          hasControllableAbove = true;
+          break;
+        }
+      }
+
+      // Solo se mueve si NO hay alguien encima.
+      if (!hasControllableAbove) {
+        shouldMove = true;
+      }
+    }
+
+    if (shouldMove) {
       positions[e].row = newRow;
       positions[e].col = newCol;
-      moved.insert(e);
+      moved->insert(e);
     }
   }
 }
@@ -350,6 +357,8 @@ void Game::rebuildMapFromPositions() {
   }
 }
 
+
+//* Drawing */
 void Game::draw() {
   BeginDrawing();
   ClearBackground(BLACK);
@@ -408,6 +417,40 @@ void Game::drawTile(int id, int row, int col) {
   DrawTexturePro(tiles.texture, src, dst, Vector2{0, 0}, 0, WHITE);
 }
 
+
+//* Gestor de estados previos */
+void Game::saveGameState() {
+  GameState snapshot;
+  snapshot.positions = positions;
+  snapshot.tags = tags;
+  snapshot.attributes = attributes;
+  snapshot.playersData = playersData;
+  snapshot.renders = renders;
+  snapshot.controllables = controllables;
+  snapshot.rules = rules;
+  snapshot.map = map;
+
+  history.push_back(snapshot);
+}
+
+void Game::undoGameState() {
+  if (history.empty()) return;
+
+  GameState snapshot = history.back();
+  history.pop_back();
+
+  positions = snapshot.positions;
+  tags = snapshot.tags;
+  attributes = snapshot.attributes;
+  playersData = snapshot.playersData;
+  renders = snapshot.renders;
+  controllables = snapshot.controllables;
+  rules = snapshot.rules;
+  map = snapshot.map;
+}
+
+
+//* Manejo de reglas */
 void Game::applyRules() {
   attributes.clear();
   controllables.clear();
@@ -422,6 +465,8 @@ void Game::applyRules() {
       objectTag = subject.substr(0, subject.size() - 2);
     }
 
+
+    // Manejar casos.
     for (const auto& [e, tag] : tags) {
       if (tag.tag == objectTag) {
         attributes[e].isInert = false;
@@ -500,22 +545,8 @@ void Game::wordHandler(int row, int col) {
   }
 }
 
-bool Game::isWord(const std::string& identifier) const {
-  static const std::set<std::string> wordSet = {
-    "BABA_t", "ROCK_t", "WALL_t", "FLAG_t",
-    "IS_t", "YOU_t", "WIN_t", "PUSH_t", "STOP_t",
-    "HOT_t", "SINK_t", "DEFEAT_t"
-  };
-  return wordSet.count(identifier);
-}
 
-bool Game::hasWord(int row, int col) const {
-  std::string auxTag = extractWord(row, col);
-
-  if (isWord(auxTag)) return true;
-  return false;
-}
-
+//* Efectos */
 void Game::isWin(const std::string& receiver) {
   for (size_t i = 0; i < map.size(); ++i) {
     for (size_t j = 0; j < map[0].size(); ++j) {
@@ -618,6 +649,43 @@ void Game::isDefeat(const std::string& receiver) {
   }
 }
 
+
+//* Utility */
+bool Game::isWord(const std::string& identifier) const {
+  static const std::set<std::string> wordSet = {
+    "BABA_t", "ROCK_t", "WALL_t", "FLAG_t",
+    "IS_t", "YOU_t", "WIN_t", "PUSH_t", "STOP_t",
+    "HOT_t", "SINK_t", "DEFEAT_t"
+  };
+  return wordSet.count(identifier);
+}
+
+bool Game::isObject(int row, int col) const {
+  // Devuelve true si hay cualquier entidad en la celda (excepto EMPTY)
+  for (const auto& [e, pos] : positions) {
+    if (pos.row == row && pos.col == col) {
+      std::string tag = tags.at(e).tag;
+      if (tag != "EMPTY") {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
+bool Game::isText(int row, int col) const {
+  // Devuelve true si la entidad en esa celda tiene tag terminado en "_t"
+  for (const auto& [e, pos] : positions) {
+    if (pos.row == row && pos.col == col) {
+      std::string tag = tags.at(e).tag;
+      if (tag.size() > 2 && tag.compare(tag.size() - 2, 2, "_t") == 0) {
+        return true;
+      }
+    }
+  }
+  return false;
+}
+
 std::vector<Entity> Game::idFromPos(int row, int col) const {
   std::vector<Entity> entities;
   for (const auto& [e, pos] : positions) {
@@ -645,6 +713,34 @@ std::vector<std::string> Game::tagFromPos(int row, int col) const {
   }
 
   return result;
+}
+
+std::string Game::extractWord(int row, int col) const {
+  std::vector<std::string> tags = this->tagFromPos(row, col);
+  for (size_t i = 0; i < tags.size(); ++i) {
+    if (this->isWord(tags[static_cast<int>(i)]))
+      return tags[static_cast<int>(i)];
+  }
+  return "EMPTY";
+}
+
+std::string Game::wordToProperty(const std::string& word) {
+  if (word == "YOU_t") return "YOU";
+  if (word == "WIN_t") return "WIN";
+  if (word == "STOP_t") return "STOP";
+  if (word == "PUSH_t") return "PUSH";
+  if (word == "HOT_t") return "HOT";
+  if (word == "SINK_t") return "SINK";
+  if (word == "DEFEAT_t") return "DEFEAT";
+  return "";
+}
+
+bool Game::inBoundaries(int row, int col) {
+  if (row < 0 || row >= (int)map.size() || col < 0
+    || col >= (int)map[0].size()) {
+    return false;
+  }
+  return true;
 }
 
 void Game::printContainers() const {
@@ -763,62 +859,4 @@ void Game::printContainers() const {
     }
 
     std::cout << "=== END OF DUMP ===\n\n";
-}
-
-std::string Game::wordToProperty(const std::string& word) {
-  if (word == "YOU_t") return "YOU";
-  if (word == "WIN_t") return "WIN";
-  if (word == "STOP_t") return "STOP";
-  if (word == "PUSH_t") return "PUSH";
-  if (word == "HOT_t") return "HOT";
-  if (word == "SINK_t") return "SINK";
-  if (word == "DEFEAT_t") return "DEFEAT";
-  return "";
-}
-
-void Game::saveGameState() {
-  GameState snapshot;
-  snapshot.positions = positions;
-  snapshot.tags = tags;
-  snapshot.attributes = attributes;
-  snapshot.playersData = playersData;
-  snapshot.renders = renders;
-  snapshot.controllables = controllables;
-  snapshot.rules = rules;
-  snapshot.map = map;
-
-  history.push_back(snapshot);
-}
-
-void Game::undoGameState() {
-  if (history.empty()) return;
-
-  GameState snapshot = history.back();
-  history.pop_back();
-
-  positions = snapshot.positions;
-  tags = snapshot.tags;
-  attributes = snapshot.attributes;
-  playersData = snapshot.playersData;
-  renders = snapshot.renders;
-  controllables = snapshot.controllables;
-  rules = snapshot.rules;
-  map = snapshot.map;
-}
-
-bool Game::inBoundaries(int row, int col) {
-  if (row < 0 || row >= (int)map.size() || col < 0
-    || col >= (int)map[0].size()) {
-    return false;
-  }
-  return true;
-}
-
-std::string Game::extractWord(int row, int col) const {
-  std::vector<std::string> tags = this->tagFromPos(row, col);
-  for (size_t i = 0; i < tags.size(); ++i) {
-    if (this->isWord(tags[static_cast<int>(i)]))
-      return tags[static_cast<int>(i)];
-  }
-  return "EMPTY";
 }
