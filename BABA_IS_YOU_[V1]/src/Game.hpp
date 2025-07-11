@@ -134,7 +134,7 @@ class Game {
   void updatePlayerDir(Entity e, int dRow, int dCol);  // cambia dirección
   void updatePlayerPos(Entity e);  // mueve jugador a la nueva posición
   bool canMoveChain(int row, int col, int dRow, int dCol);  // chequea si puede mover cadena (push)
-  void moveChain(int row, int col, int dRow, int dCol);     // mueve recursivamente cadena de objetos
+  void moveChain(int row, int col, int dRow, int dCol, std::set<Entity>& moved);    // mueve recursivamente cadena de objetos
   void rebuildMapFromPositions();  // reconstruye el mapa 2D de strings según posiciones y tags
 
   bool isObject(int row, int col) const;  // si hay objeto en la celda (distinto de EMPTY)
@@ -168,12 +168,12 @@ class Game {
   // Utility
   bool isWord(const std::string& identifier) const;
   bool hasWord(int row, int col) const;
-  Entity idFromPos(int row, int col) const;
-  std::string tagFromPos(int row, int col) const;
+  std::vector<Entity> idFromPos(int row, int col) const;
+  std::vector<std::string> tagFromPos(int row, int col) const;
   void printContainers() const;
   std::string wordToProperty(const std::string& word);
   bool inBoundaries(int row, int col);
-  std::string extractWord(const std::vector<std::string>& list);
+  std::string extractWord(int row, int col) const;
 };
 
 #endif  // GAME_HPP
