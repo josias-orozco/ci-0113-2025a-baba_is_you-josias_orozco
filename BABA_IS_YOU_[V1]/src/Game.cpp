@@ -453,6 +453,13 @@ void Game::applyRules() {
       attributes[e].isInert = false;
     }
   }
+
+  for (const auto& [e, tag] : tags) {
+    if (controllables.count(e)) continue;
+    if (!attributes.count(e)) {
+      attributes[e] = Attributes();
+    }
+  }
   printContainers();
 }
 
