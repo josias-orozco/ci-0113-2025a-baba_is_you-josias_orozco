@@ -27,8 +27,12 @@ void Game::init(const std::string& filename) {
 void Game::run() {
   while (!exitToMenu) {
     if (gameWon) {
-      handleWinInput();
+      handleLevelInput();
       drawWinScreen();
+      continue;
+    } else if (gameLost) {
+      handleLevelInput();
+      drawLostScreen();
       continue;
     }
 
@@ -449,6 +453,11 @@ void Game::checkSpecialEffects() {
     tags.erase(e);
     renders.erase(e);
     attributes.erase(e);
+  }
+
+  if (this->controllables.empty()) {
+    this->gameLost = true;
+    return;
   }
 }
 
@@ -1098,9 +1107,9 @@ void Game::sortEntities() {
 }
 
 /**
- * @brief Verifica si el usuario gano. y determina el comportamiento a seguir del juego.
+ * @brief Determina el comportamiento a seguir del juego al ganar o perder.
  */
-void Game::handleWinInput() {
+void Game::handleLevelInput() {
   if (IsKeyPressed(KEY_R)) {
     positions.clear();
     tags.clear();
@@ -1115,10 +1124,16 @@ void Game::handleWinInput() {
 
     nextEntity = 0;
     gameWon = false;
+    gameLost = false;
     exitToMenu = false;
     keyWasPressed = false;
+
     loadLevel(currentLevelPath);
+    sortEntities();
+    loadTextures();
+
     gameWon = false;
+    gameLost = false;
   } else if (IsKeyPressed(KEY_M)) {
     exitToMenu = true;
   }
@@ -1133,6 +1148,23 @@ void Game::drawWinScreen() {
 
   DrawText("¡Ganaste!", GetScreenWidth() / 2 - MeasureText("¡Ganaste!", 40) / 2,
     100, 40, YELLOW);
+  DrawText("Presiona R para reiniciar", GetScreenWidth() / 2
+    - MeasureText("Presiona R para reiniciar", 20) / 2, 200, 20, WHITE);
+  DrawText("Presiona M para volver al menú", GetScreenWidth() / 2
+    - MeasureText("Presiona M para volver al menú", 20) / 2, 240, 20, WHITE);
+
+  EndDrawing();
+}
+
+/**
+ * @brief Muestra al usuario un mensaje de derrota.
+ */
+void Game::drawLostScreen() {
+  BeginDrawing();
+  ClearBackground(RED);
+
+  DrawText("¡Perdiste!", GetScreenWidth() / 2 -
+    MeasureText("¡Perdiste!", 40) / 2, 100, 40, YELLOW);
   DrawText("Presiona R para reiniciar", GetScreenWidth() / 2
     - MeasureText("Presiona R para reiniciar", 20) / 2, 200, 20, WHITE);
   DrawText("Presiona M para volver al menú", GetScreenWidth() / 2

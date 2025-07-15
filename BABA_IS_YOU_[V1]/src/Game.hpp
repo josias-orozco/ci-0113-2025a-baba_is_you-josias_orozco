@@ -157,6 +157,7 @@ class Game {
   /** @name Verificadores de nivel finalizado y salida del menu */
   ///@{
   bool gameWon = false;  ///< Indica si el nivel fue finalizado.
+  bool gameLost = false;  ///< Indica si el jugador perdió un nivel.
   bool exitToMenu = false;  ///< Indica si el usuario selecciono salir al menu.
   ///@}
 
@@ -251,8 +252,9 @@ class Game {
   bool inBoundaries(int row, int col) const;
   void printContainers() const;
   void sortEntities();
-  void handleWinInput();
+  void handleLevelInput();
   void drawWinScreen();
+  void drawLostScreen();
 };
 
 #endif  // GAME_HPP
