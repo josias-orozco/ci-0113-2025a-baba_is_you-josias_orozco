@@ -2,36 +2,58 @@
 // Esteban Higuera <esteban.higuera@ucr.ac.cr> CC-BY-4.0
 #include "Game.hpp"
 
+#include <algorithm>
+
 //* Métodos principales */
-void Game::init() {
+
+/**
+ * @brief Carga los datos iniciales del juego.
+ */
+void Game::init(const std::string& filename) {
   this->title = "BABA IS YOU";
   this->screenW = 500;
   this->screenH = 500;
   this->fps = 60;
 
-  InitWindow(this->screenW, this->screenH, this->title.c_str());
-  SetTargetFPS(this->fps);
-  this->loadLevel("./assets/data/level01.txt");
+  this->currentLevelPath = filename;
+  this->loadLevel(filename);
+  sortEntities();
   this->loadTextures();
   this->printContainers();
 }
 
+/**
+ * @brief Maneja la ejecución del juego y el dibujo de gráficos.
+ */
 void Game::run() {
-  while (!WindowShouldClose()) {
+  while (!exitToMenu) {
+    if (gameWon) {
+      handleWinInput();
+      drawWinScreen();
+      continue;
+    }
+
     handleInput();
     update();
     draw();
   }
 }
 
+/**
+ * @brief Finaliza la ejecución del juego.
+ */
 void Game::destroy() {
-  CloseWindow();
+  //CloseWindow();
 }
 
 
 //* Carga de nivel */
+
+/**
+ * @brief Carga las texturas iniciales del juego a partir de un archivo.
+ */
 void Game::loadTextures() {
-  Image image = LoadImage("./assets/images/sprite_sheet.png");
+  Image image = LoadImage("./assets/images/Spreadsheet.png");
   tiles.texture = LoadTextureFromImage(image);
   UnloadImage(image);
 
@@ -41,6 +63,9 @@ void Game::loadTextures() {
   this->tiles.height = 24;
 }
 
+/**
+ * @brief Carga la información del nivel a partir de un archivo.
+ */
 void Game::loadLevel(const std::string& filename) {
   std::ifstream file(filename);
   if (!file.is_open()) {
@@ -96,6 +121,7 @@ void Game::loadLevel(const std::string& filename) {
       tags[e] = Tag{name};
       int id = tileIDs.count(name) ? tileIDs[name] : 0;
       renders[e] = Renderable{id};
+      map[r][c]=name;
     }
   }
 
@@ -124,6 +150,10 @@ void Game::loadLevel(const std::string& filename) {
 
 
 //* Input */
+
+/**
+ * @brief Detecta y maneja la acción asociada a una tecla.
+ */
 void Game::handleInput() {
   if (IsKeyPressed(KEY_UP) || IsKeyPressed(KEY_W)) {
     keyWasPressed = true;
@@ -144,6 +174,11 @@ void Game::handleInput() {
 
 
 //* Lógica de movimiento */
+
+/**
+ * @brief Actualiza el estado actual del juego aplicando efectos, detectando
+ * reglas o moviendo a los controlables.
+ */
 void Game::update() {
   if (!keyWasPressed) return;
   saveGameState();
@@ -179,7 +214,7 @@ void Game::update() {
     updatePlayerDir(e, 0, 0);
   }
 
-  if (anyTextMoved) {
+  
     rules.clear();
     attributes.clear();
     controllables.clear();
@@ -191,11 +226,19 @@ void Game::update() {
       }
     }
     applyRules();
-  }
+  
+
+  checkSpecialEffects();
 
   keyWasPressed = false;
 }
 
+/**
+ * @brief Actualiza la dirección de un controlable.
+ * @param e Entidad cuya dirección se va a modificar.
+ * @param dRow Cambio de dirección en las filas.
+ * @param dCol Cambio de dirección en las columnas.
+ */
 void Game::updatePlayerDir(Entity e, int dRow, int dCol) {
   if (playersData.count(e)) {
     playersData[e].dir.dRow = dRow;
@@ -203,6 +246,17 @@ void Game::updatePlayerDir(Entity e, int dRow, int dCol) {
   }
 }
 
+/**
+ * @brief Detecta si en una cadena de movimientos se empujará una entidad
+ * tipo palabra.
+ * 
+ * @param row Posición inicial en las filas.
+ * @param col Posición inicial en las columnas.
+ * @param dRow Cambio de direccion en las filas.
+ * @param dCol Cambio de direccion en las columnas.
+ * 
+ * @return `true` si moverá una palabra, de lo contrario devuelve `false`.
+ */
 bool Game::willMoveText(int row, int col, int dRow, int dCol) const {
   // Empieza desde la posicion a moverse.
   int r = row + dRow;
@@ -237,6 +291,18 @@ bool Game::willMoveText(int row, int col, int dRow, int dCol) const {
   return false;
 }
 
+/**
+ * @brief Detecta si puede empujar una cadena de objetos con base a sus
+ * atributos en un momento dado.
+ * 
+ * @param row Posición inicial en las filas.
+ * @param col Posición inicial en las columnas.
+ * @param dRow Cambio de dirección en las filas.
+ * @param dCol Cambio de dirección en las columnas.
+ * 
+ * @return `true` si puede realizar el movimiento, de lo contrario devuelve 
+ * `false`.
+ */
 bool Game::canMoveChain(int row, int col, int dRow, int dCol) {
   if (!inBoundaries(row, col)) return false;
 
@@ -275,6 +341,15 @@ bool Game::canMoveChain(int row, int col, int dRow, int dCol) {
   return true;
 }
 
+/**
+ * @brief Mueve una cadena de objetos recursivamente.
+ * 
+ * @param row Posición inicial en las filas.
+ * @param col Posición inicial en las columnas.
+ * @param dRow Cambio de dirección en las filas.
+ * @param dCol Cambio de dirección en las columnas.
+ * @param moved Entidades que ya se movieron en un frame.
+ */
 void Game::moveChain(int row, int col, int dRow, int dCol,
   std::set<Entity>* moved) {
   // Extrae las entidades de la posición inicial.
@@ -344,6 +419,105 @@ void Game::moveChain(int row, int col, int dRow, int dCol,
   }
 }
 
+/**
+ * @brief Verifica si algun efecto especial (Win, defeat, sink, melt) fue ocasionado.
+ */
+void Game::checkSpecialEffects() {
+  // Verificar si algún jugador ha ganado
+  for (Entity e : controllables) {
+    if (gameWon || !positions.count(e)) continue;
+    const Position& pos = positions[e];
+
+    std::vector<Entity> others = idFromPos(pos.row, pos.col);
+    for (Entity other : others) {
+      if (e == other) continue;
+      if (attributes.count(other) && attributes.at(other).isWin) {
+        gameWon = true;
+        return;
+      }
+    }
+  }
+
+  // Verificar si algún jugador ha sido derrotado
+  std::vector<Entity> toRemove;
+  for (Entity e : controllables) {
+    if (!positions.count(e)) continue;
+    const Position& pos = positions[e];
+
+    std::vector<Entity> others = idFromPos(pos.row, pos.col);
+    for (Entity other : others) {
+      if (e == other) continue;
+      if (attributes.count(other) && attributes.at(other).isDefeat) {
+        std::cout << "Entidad " << e << " derrotada\n";
+        toRemove.push_back(e);
+      }
+    }
+  }
+
+  for (Entity e : toRemove) {
+    positions.erase(e);
+    playersData.erase(e);
+    controllables.erase(e);
+    tags.erase(e);
+    renders.erase(e);
+    attributes.erase(e);
+  }
+
+  // Verificar si alguna entidad cayó en un objeto SINK
+  std::set<Entity> sinkToRemove;
+
+  for (const auto& [e, pos] : positions) {
+    std::vector<Entity> others = idFromPos(pos.row, pos.col);
+    for (Entity other : others) {
+      if (e == other) continue;
+      bool sinkInvolved = (attributes.count(e) && attributes.at(e).isSink)
+                        || (attributes.count(other) && attributes.at(other).isSink);
+      if (sinkInvolved) {
+        sinkToRemove.insert(e);
+        sinkToRemove.insert(other);
+      }
+    }
+  }
+
+  for (Entity e : sinkToRemove) {
+    positions.erase(e);
+    playersData.erase(e);
+    controllables.erase(e);
+    tags.erase(e);
+    renders.erase(e);
+    attributes.erase(e);
+  }
+
+    // Verificar si entidades con MELT tocan a una HOT
+  std::set<Entity> meltToRemove;
+
+  for (const auto& [e, pos] : positions) {
+    if (!attributes.count(e) || !attributes[e].isMelt) continue;
+
+    std::vector<Entity> others = idFromPos(pos.row, pos.col);
+    for (Entity other : others) {
+      if (e == other) continue;
+      if (attributes.count(other) && attributes[other].isHot) {
+        meltToRemove.insert(e);
+        break; // Basta con que toque una HOT
+      }
+    }
+  }
+
+  for (Entity e : meltToRemove) {
+    positions.erase(e);
+    playersData.erase(e);
+    controllables.erase(e);
+    tags.erase(e);
+    renders.erase(e);
+    attributes.erase(e);
+  }
+
+}
+
+/**
+ * @brief Limpia el mapa y lo reconstruye desde positions y tags
+ */
 void Game::rebuildMapFromPositions() {
   // Limpia el mapa y lo reconstruye desde positions y tags
   for (auto& row : map)
@@ -357,16 +531,33 @@ void Game::rebuildMapFromPositions() {
   }
 }
 
-
 //* Drawing */
+
+/**
+ * @brief Método principal de dibujado de gráficos.
+ * 
+ * Este método inicia el proceso de renderizado del frame actual. 
+ * Limpia la pantalla, luego llama a funciones auxiliares para 
+ * dibujar el mapa del juego y las entidades controlables, y finalmente 
+ * termina el dibujo.
+ */
 void Game::draw() {
   BeginDrawing();
   ClearBackground(BLACK);
   drawMap();
   drawControllables();
+
+  if (gameWon) {
+    DrawText("¡Ganaste!", screenW / 2 - MeasureText("¡Ganaste!", 40) / 2, screenH / 2 - 20, 40, YELLOW);
+  }
+
   EndDrawing();
 }
 
+/**
+ * @brief Dibuja el mapa a partir del piso, posteriormente dibuja las entidades
+ * visibles, exceptuando a los controlables.
+ */
 void Game::drawMap() {
   // Dibuja todo el piso si existe un tile ID para "EMPTY"
   if (tileIDs.count("EMPTY")) {
@@ -377,17 +568,27 @@ void Game::drawMap() {
     }
   }
 
-  // Dibuja las entidades visibles
-  for (const auto& [e, rend] : renders) {
-    if (positions.find(e) == positions.end()) continue;
-    const std::string& tag = tags.at(e).tag;
+  // Ordenar antes de dibujar (si no se ha hecho antes de frame)
+  //sortEntities();
+
+  // Dibuja las entidades en orden de prioridad
+  for (Entity e : renderOrder) {
+    if (!positions.count(e)) continue;
+    if (!tags.count(e)) continue;
+    if (!renders.count(e)) continue;
+
+    const Position& pos = positions[e];
+    const std::string& tag = tags[e].tag;
+
     if (tag != "EMPTY" && tileIDs.count(tag)) {
-      const Position& pos = positions.at(e);
-      drawTile(tileIDs.at(tag), pos.row, pos.col);
+      drawTile(renders[e].spriteId, pos.row, pos.col);
     }
   }
 }
 
+/**
+ * @brief Dibuja a los controlables sobre el mapa.
+ */
 void Game::drawControllables() {
   // Esta función podría no ser necesaria si drawMap() ya dibuja todo
   for (Entity e : controllables) {
@@ -399,6 +600,13 @@ void Game::drawControllables() {
   }
 }
 
+/**
+ * @brief Dibuja un tile en el mapa.
+ * 
+ * @param id ID dentro del spritesheet.
+ * @param row Fila en la que se va a dibujar el tile.
+ * @param col Columna en la que se va a dibujar el tile.
+ */
 void Game::drawTile(int id, int row, int col) {
   Rectangle src = {
     (float)((id % tiles.cols) * tiles.width),
@@ -419,6 +627,10 @@ void Game::drawTile(int id, int row, int col) {
 
 
 //* Gestor de estados previos */
+
+/**
+ * @brief Almacena un estado de juego en un momento dado.
+ */
 void Game::saveGameState() {
   GameState snapshot;
   snapshot.positions = positions;
@@ -433,6 +645,9 @@ void Game::saveGameState() {
   history.push_back(snapshot);
 }
 
+/**
+ * @brief Regresa el juego a un estado previo.
+ */
 void Game::undoGameState() {
   if (history.empty()) return;
 
@@ -451,45 +666,94 @@ void Game::undoGameState() {
 
 
 //* Manejo de reglas */
+
+/**
+ * @brief Limpia, detecta y activa las reglas del juego en un momento dado.
+ */
 void Game::applyRules() {
   attributes.clear();
   controllables.clear();
   playersData.clear();
 
-  for (const auto& [subject, property] : rules) {
-    if (subject == "EMPTY") continue;
+  std::vector<std::pair<std::string, std::string>> transformations;
 
-    std::string objectTag = subject;
-    if (subject.size() > 2 && subject.compare(subject.size() - 2, 2, "_t")
-      == 0) {
-      objectTag = subject.substr(0, subject.size() - 2);
-    }
+  // Guardar reglas
+  for (const auto& [subject, properties] : rules) {
+    for (const std::string& property : properties) {
+      if (subject == "EMPTY") continue;
 
-    // Manejar casos.
-    for (const auto& [e, tag] : tags) {
-      if (tag.tag == objectTag) {
-        attributes[e].isInert = false;
-
-        if (property == "YOU") {
-          controllables.insert(e);
-          playersData[e] = PlayerData{positions[e], Direction{0, 0}};
-        } else if (property == "STOP") {
-          attributes[e].isStop = true;
-        } else if (property == "PUSH") {
-          attributes[e].isPush = true;
-        } else if (property == "WIN") {
-          attributes[e].isWin = true;
-        } else if (property == "HOT") {
-          attributes[e].isHot = true;
-        } else if (property == "SINK") {
-          attributes[e].isSink = true;
-        } else if (property == "DEFEAT") {
-          attributes[e].isDefeat = true;
+      std::string objectTag = subject;
+      if (subject.size() > 2 && subject.compare(subject.size() - 2, 2, "_t") == 0) {
+        objectTag = subject.substr(0, subject.size() - 2);
+        if (objectTag == "IS" || objectTag == "AND") {
+          return;
         }
+      }
+
+      if (property == "YOU" || property == "WIN" || property == "STOP" || 
+          property == "PUSH" || property == "HOT" || property == "SINK" || 
+          property == "DEFEAT" || property == "MELT") {
+        // Se aplicarán más adelante
+        continue;
+      } else {
+        std::string cleanProperty = property;
+        if (property.size() > 2 && property.compare(property.size() - 2, 2, "_t") == 0) {
+          cleanProperty = property.substr(0, property.size() - 2);
+        }
+        transformations.emplace_back(objectTag, cleanProperty);
+      }
+    }
+  }
+  // Aplicar transformaciones primero
+  for (const auto& [from, to] : transformations) {
+    for (auto& [e, tag] : tags) {
+      if (tag.tag == from) {
+        tag.tag = to;
+        if (tileIDs.count(to)) {
+          renders[e].spriteId = tileIDs[to];
+        }
+        // Limpia atributos previos (se asignarán como si fueran 'to')
+        attributes[e] = Attributes();
       }
     }
   }
 
+  // Re-aplicar todas las reglas de propiedades según el tag actual
+  for (const auto& [subject, properties] : rules) {
+    for (const std::string& property : properties) {
+      std::string objectTag = subject;
+      if (subject.size() > 2 && subject.compare(subject.size() - 2, 2, "_t") == 0) {
+        objectTag = subject.substr(0, subject.size() - 2);
+      }
+
+      for (const auto& [e, tag] : tags) {
+        if (tag.tag == objectTag) {
+          attributes[e].isInert = false;
+
+          if (property == "YOU") {
+            controllables.insert(e);
+            playersData[e] = PlayerData{positions[e], Direction{0, 0}};
+          } else if (property == "STOP") {
+            attributes[e].isStop = true;
+          } else if (property == "PUSH") {
+            attributes[e].isPush = true;
+          } else if (property == "WIN") {
+            attributes[e].isWin = true;
+          } else if (property == "HOT") {
+            attributes[e].isHot = true;
+          } else if (property == "SINK") {
+            attributes[e].isSink = true;
+          } else if (property == "DEFEAT") {
+            attributes[e].isDefeat = true;
+          } else if (property == "MELT") {
+            attributes[e].isMelt = true;
+          }
+          }
+        }
+      }
+    }
+
+  // Todos los *_t son PUSH
   for (const auto& [e, tag] : tags) {
     const std::string& t = tag.tag;
     if (t.size() > 2 && t.compare(t.size() - 2, 2, "_t") == 0) {
@@ -498,63 +762,88 @@ void Game::applyRules() {
     }
   }
 
+  // Crear atributos vacíos para entidades que no tienen
   for (const auto& [e, tag] : tags) {
     if (controllables.count(e)) continue;
     if (!attributes.count(e)) {
       attributes[e] = Attributes();
     }
   }
+
   printContainers();
 }
 
+/**
+ * @brief Detecta si hay alguna regla activa partiendo desde una posición dada.
+ * @param row Fila desde la cual se empieza a analizar.
+ * @param columna Columna desde la cual se empieza a analizar.
+ */
 void Game::wordHandler(int row, int col) {
   std::string subject = extractWord(row, col);
 
   // Solo procesar si subject es palabra válida
   if (subject == "EMPTY" || !isWord(subject)) return;
+  if (subject == "IS_t" || subject == "AND_t") return;
 
-  // Regla horizontal
-  if (col + 2 < (int)map[0].size()) {
-    std::string verb = extractWord(row, col + 1);
-    std::string property = extractWord(row, col + 2);
+  // Reglas horizontales desde (row, col)
+  for (int c = col + 1; c + 1 < (int)map[0].size(); c += 2) {
+    std::string verb = extractWord(row, c);
+    std::string property = extractWord(row, c + 1);
 
-    if (isWord(verb) && verb == "IS_t" && isWord(property)) {
-      std::string propertyStr = wordToProperty(property);
-      if (!propertyStr.empty()) {
-        rules[subject] = propertyStr;
-        std::cout << "Regla detectada: " << subject << " IS " << propertyStr
-          << "\n";
-      }
+    if (verb != "IS_t") break;
+    if (!isWord(property)) break;
+
+    std::string propertyStr = wordToProperty(property);
+    if (!propertyStr.empty()) {
+      rules[subject].push_back(propertyStr);
+      std::cout << "Regla detectada: " << subject << " IS " << propertyStr << "\n";
     }
   }
 
-  // Regla vertical
-  if (row + 2 < (int)map.size()) {
-    std::string verb = extractWord(row + 1, col);
-    std::string property = extractWord(row + 2, col);
+  // Reglas verticales desde (row, col)
+  for (int r = row + 1; r + 1 < (int)map.size(); r += 2) {
+    std::string verb = extractWord(r, col);
+    std::string property = extractWord(r + 1, col);
 
-    if (isWord(verb) && verb == "IS_t" && isWord(property)) {
-      std::string propertyStr = wordToProperty(property);
-      if (!propertyStr.empty()) {
-        rules[subject] = propertyStr;
-        std::cout << "Regla detectada: " << subject << " IS " << propertyStr
-          << "\n";
-      }
+    if (verb != "IS_t") break;
+    if (!isWord(property)) break;
+
+    std::string propertyStr = wordToProperty(property);
+    if (!propertyStr.empty()) {
+      rules[subject].push_back(propertyStr);
+      std::cout << "Regla detectada: " << subject << " IS " << propertyStr << "\n";
     }
   }
 }
 
 
 //* Utility */
+
+/**
+ * @brief Determina si un tag corresponde a una palabra del juego.
+ * @param identifier Tag a comparar.
+ * 
+ * @return `true` si es palabra, de lo contrario `false`.
+ */
 bool Game::isWord(const std::string& identifier) const {
   static const std::set<std::string> wordSet = {
     "BABA_t", "ROCK_t", "WALL_t", "FLAG_t",
     "IS_t", "YOU_t", "WIN_t", "PUSH_t", "STOP_t",
-    "HOT_t", "SINK_t", "DEFEAT_t"
+    "HOT_t", "SINK_t", "DEFEAT_t", "MELT_t",
+    "WATER_t", "LAVA_t", "SKULL_t"
   };
   return wordSet.count(identifier);
 }
 
+/**
+ * @brief Determina si en una coordenada existe alguna entidad diferente
+ * de EMPTY.
+ * 
+ * @param row Fila a analizar.
+ * @param col Columna a analizar.
+ * 
+ * @return `true` si es entidad diferente de EMPTY, de lo contrario `false`.
+ */
 bool Game::isObject(int row, int col) const {
   // Devuelve true si hay cualquier entidad en la celda (excepto EMPTY)
   for (const auto& [e, pos] : positions) {
@@ -568,6 +857,14 @@ bool Game::isObject(int row, int col) const {
   return false;
 }
 
+/**
+ * @brief Determina si en una coordenada hay una palabra.
+ * 
+ * @param row Fila a analizar.
+ * @param col Columna a analizar.
+ * 
+ * @return `true` si hay una palabra, de lo contrario `false`.
+ */
 bool Game::isText(int row, int col) const {
   // Devuelve true si la entidad en esa celda tiene tag terminado en "_t"
   for (const auto& [e, pos] : positions) {
@@ -581,6 +878,14 @@ bool Game::isText(int row, int col) const {
   return false;
 }
 
+/**
+ * @brief Obtiene el ID de las entidades en una coordenada.
+ * 
+ * @param row Fila a analizar.
+ * @param col Columna a analizar.
+ * 
+ * @return Vector de IDs.
+ */
 std::vector<Entity> Game::idFromPos(int row, int col) const {
   std::vector<Entity> entities;
   for (const auto& [e, pos] : positions) {
@@ -591,6 +896,14 @@ std::vector<Entity> Game::idFromPos(int row, int col) const {
   return entities;
 }
 
+/**
+ * @brief Obtiene las tags de las entidades en una coordenada.
+ * 
+ * @param row Fila a analizar.
+ * @param col Columna a analizar.
+ * 
+ * @return Vector de tags.
+ */
 std::vector<std::string> Game::tagFromPos(int row, int col) const {
   std::vector<std::string> result;
 
@@ -610,6 +923,14 @@ std::vector<std::string> Game::tagFromPos(int row, int col) const {
   return result;
 }
 
+/**
+ * @brief Obtiene la palabra existente en una coordenada.
+ * 
+ * @param row Fila a analizar.
+ * @param col Columna a analizar.
+ * 
+ * @return Palabra presente en la coordenada, de lo contrario `EMPTY`.
+ */
 std::string Game::extractWord(int row, int col) const {
   std::vector<std::string> tags = this->tagFromPos(row, col);
   for (size_t i = 0; i < tags.size(); ++i) {
@@ -619,17 +940,39 @@ std::string Game::extractWord(int row, int col) const {
   return "EMPTY";
 }
 
+/**
+ * @brief Transforma un tag de tipo palabra a uno de tipo atributo.
+ * 
+ * @param word Tag a transformar.
+ * @return Tag transformado.
+ */
 std::string Game::wordToProperty(const std::string& word) const {
   if (word == "YOU_t") return "YOU";
   if (word == "WIN_t") return "WIN";
   if (word == "STOP_t") return "STOP";
   if (word == "PUSH_t") return "PUSH";
   if (word == "HOT_t") return "HOT";
+  if (word == "MELT_t") return "MELT";
   if (word == "SINK_t") return "SINK";
   if (word == "DEFEAT_t") return "DEFEAT";
+  if (word == "BABA_t") return "BABA";
+  if (word == "FLAG_t") return "FLAG";
+  if (word == "ROCK_t") return "ROCK";
+  if (word == "WALL_t") return "WALL";
+  if (word == "LAVA_t") return "LAVA";
+  if (word == "WATER_t") return "WATER";
+  if (word == "SKULL_t") return "SKULL";
   return "";
 }
 
+/**
+ * @brief Determina si una coordenada se encuentra dentro los límites del mapa.
+ * 
+ * @param row Fila a analizar.
+ * @param col Columna a analizar.
+ * 
+ * @return `true` si esta dentro de los límites, de lo contrario `false`.
+ */
 bool Game::inBoundaries(int row, int col) const {
   if (row < 0 || row >= (int)map.size() || col < 0
     || col >= (int)map[0].size()) {
@@ -638,6 +981,9 @@ bool Game::inBoundaries(int row, int col) const {
   return true;
 }
 
+/**
+ * @brief Imprime un dump en consola con la información del juego.
+ */
 void Game::printContainers() const {
     std::cout << "\n=== GAME CONTAINERS DUMP ===\n";
 
@@ -723,11 +1069,12 @@ void Game::printContainers() const {
         // Reglas que afectan a esta entidad (por etiqueta)
         if (tagIt != tags.end()) {
             const std::string& tag = tagIt->second.tag;
-            for (const auto& [subject, property] : rules) {
-                if (subject == tag) {
-                    std::cout << "  Rule: " << subject << " IS "
-                      << property << "\n";
+            for (const auto& [subject, props] : rules) {
+              if (subject == tag) {
+                for (const auto& property : props) {
+                  std::cout << "  Rule: " << subject << " IS " << property << "\n";
                 }
+              }
             }
         }
 
@@ -736,8 +1083,10 @@ void Game::printContainers() const {
 
     // Imprimir reglas globales
     std::cout << "\nGlobal Rules:\n";
-    for (const auto& [subject, property] : rules) {
+    for (const auto& [subject, props] : rules) {
+      for (const auto& property : props) {
         std::cout << "- " << subject << " IS " << property << "\n";
+      }
     }
 
     // Imprimir configuración de tiles
@@ -753,5 +1102,98 @@ void Game::printContainers() const {
           << "\n";
     }
 
+    for (int r = 0; r < (int)map.size(); ++r) {
+      for (int c = 0; c < (int)map[0].size(); ++c) {
+        std::cout << map[r][c] << " ";
+      }
+      std::cout << "\n";
+    }
+
     std::cout << "=== END OF DUMP ===\n\n";
+}
+
+/**
+ * @brief Reorganiza las entidades para la renderizacion.
+ */
+void Game::sortEntities() {
+  std::vector<std::pair<int, Entity>> sortedList;
+
+  for (const auto& [e, render] : renders) {
+    int priority = 6;  // Default: lo menos prioritario
+    const bool hasTag = tags.count(e);
+    const std::string tag = hasTag ? tags.at(e).tag : "";
+
+    if (tag == "EMPTY") {
+      priority = 0;
+    }
+    else if (attributes.count(e) && attributes.at(e).isInert) {
+      priority = 1;
+    }
+    else if (attributes.count(e) && (
+      attributes.at(e).isStop || attributes.at(e).isWin || attributes.at(e).isHot ||
+      attributes.at(e).isSink || attributes.at(e).isDefeat || attributes.at(e).isMelt)) {
+      priority = 2;
+    }
+    else if (attributes.count(e) && attributes.at(e).isPush) {
+      priority = 3;
+    }
+    else if (!tag.empty() && tag.size() > 2 && tag.substr(tag.size() - 2) == "_t") {
+      priority = 4;
+    }
+    else if (controllables.count(e)) {
+      priority = 5;
+    }
+
+    sortedList.emplace_back(priority, e);
+  }
+
+  std::sort(sortedList.begin(), sortedList.end(), [](const auto& a, const auto& b) {
+    return a.first < b.first;
+  });
+
+  renderOrder.clear();
+  for (const auto& [_, entity] : sortedList) {
+    renderOrder.push_back(entity);
+  }
+}
+
+/**
+ * @brief Verifica si el usuario gano. y determina el comportamiento a seguir del juego.
+ */
+void Game::handleWinInput() {
+  if (IsKeyPressed(KEY_R)) {
+    positions.clear();
+    tags.clear();
+    attributes.clear();
+    playersData.clear();
+    renders.clear();
+    controllables.clear();
+    history.clear();
+    rules.clear();
+    map.clear();
+    renderOrder.clear();
+
+    nextEntity = 0;
+    gameWon = false;
+    exitToMenu = false;
+    keyWasPressed = false;
+    loadLevel(currentLevelPath);
+    gameWon = false;
+  } else if (IsKeyPressed(KEY_M)) {
+    exitToMenu = true;
+  }
+}
+
+/**
+ * @brief Muestra al usuario un mensaje de victoria.
+ */
+void Game::drawWinScreen() {
+  BeginDrawing();
+  ClearBackground(DARKPURPLE);
+
+  DrawText("¡Ganaste!", GetScreenWidth() / 2 - MeasureText("¡Ganaste!", 40) / 2, 100, 40, YELLOW);
+  DrawText("Presiona R para reiniciar", GetScreenWidth() / 2 - MeasureText("Presiona R para reiniciar", 20) / 2, 200, 20, WHITE);
+  DrawText("Presiona M para volver al menú", GetScreenWidth() / 2 - MeasureText("Presiona M para volver al menú", 20) / 2, 240, 20, WHITE);
+
+  EndDrawing();
 }
