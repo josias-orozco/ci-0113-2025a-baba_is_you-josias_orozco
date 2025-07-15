@@ -12,6 +12,6 @@ int main() {
   Menu menu;
   menu.run();
 
-  CloseWindow(); // <--- Solo aquí
+  CloseWindow();  // <--- Solo aquí
   return 0;
 }

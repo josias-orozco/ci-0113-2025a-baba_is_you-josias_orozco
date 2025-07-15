@@ -136,7 +136,7 @@ class Game {
  private:
   /** @name Path del nivel actual */
   ///@{
-  std::string currentLevelPath; ///< Path
+  std::string currentLevelPath;  ///< Path
   ///@}
 
   /** @name Configuración de pantalla */
@@ -156,7 +156,7 @@ class Game {
 
   /** @name Verificadores de nivel finalizado y salida del menu */
   ///@{
-  bool gameWon = false; ///< Indica si el nivel fue finalizado.
+  bool gameWon = false;  ///< Indica si el nivel fue finalizado.
   bool exitToMenu = false;  ///< Indica si el usuario selecciono salir al menu.
   ///@}
 
@@ -180,27 +180,29 @@ class Game {
   std::map<Entity, Renderable> renders;  ///< Información de renderizado.
   std::set<Entity> controllables;  ///< Entidades controlables.
   ///@}
-  
+
   /** @name Mapa */
+  ///@{
   std::vector<std::vector<std::string>> map;  ///< Representación del mapa.
-  
+  ///@}
+
   /** @name Reglas */
-  std::map<std::string, std::vector<std::string>> rules; ///< Reglas del juego.
+  ///@{
+  std::map<std::string, std::vector<std::string>> rules;  ///< Reglas del juego.
+  ///@}
 
   /** @name Estado del juego */
+  ///@{
   std::vector<GameState> history;  ///< Historial de estados previos.
+  ///@}
 
   /** @name Guarda el orden de renderizado */
-  std::vector<Entity> renderOrder;  ///< Entidades reorganizadas para la renderizacion.
+  std::vector<Entity> renderOrder;  ///< Orden de entidades para renderizar.
 
  public:
   // Métodos principales.
   void init(const std::string& filename);
   void run();
-  void destroy();
-
-  inline bool getExitToMenu() { return this->exitToMenu; }
-  inline void setExitToMenu() { this->exitToMenu = false; }
 
  private:
   /**
@@ -219,7 +221,6 @@ class Game {
   // Movimiento y lógica
   void update();
   void updatePlayerDir(Entity e, int dRow, int dCol);
-  bool willMoveText(int row, int col, int dRow, int dCol) const;
   bool canMoveChain(int row, int col, int dRow, int dCol);
   void moveChain(int row, int col, int dRow, int dCol, std::set<Entity>* moved);
   void checkSpecialEffects();

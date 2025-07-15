@@ -12,11 +12,12 @@
 
 /**
  * @class Menu
- * @brief Clase Menu, que se encarga de mostrar los posibles niveles jugables al usuario.
+ * @brief Clase Menu, que se encarga de mostrar los posibles niveles jugables 
+ * al usuario.
  * 
  */
 class Menu {
-public:
+ public:
   // Metodo Principal.
-  void run(); // Método único que se llama desde main
+  void run();  // Método único que se llama desde main
 };

@@ -19,7 +19,6 @@ std::string getLevelPath(int levelNumber);
  * @brief Maneja la ejecución de de los menus.
  */
 void Menu::run() {
-
   std::vector<std::string> options = {
     "Nivel 1",
     "Nivel 2",
@@ -44,7 +43,7 @@ void Menu::run() {
         Game game;
         game.init(getLevelPath(selectedIndex + 1));
         game.run();
-        //game.destroy();
+        // game.destroy();
 
         // Volver al menú
       } else if (selectedIndex == 5) {
@@ -60,8 +59,9 @@ void Menu::run() {
     BeginDrawing();
     ClearBackground(BLACK);
     DrawText("BABA IS YOU", 180, 40, 40, WHITE);
-    DrawText("Usa W/S o ↑/↓ para navegar", 150, 100, 20, GRAY);
-    DrawText("ENTER para seleccionar", 170, 130, 20, GRAY);
+    DrawText("Usa [W / S] o [ARROW_UP / ARROW_DOWN] para navegar", 150, 100, 20,
+      GRAY);
+    DrawText("ENTER para seleccionar", 150, 130, 20, GRAY);
 
     for (int i = 0; i < (int)options.size(); ++i) {
       Color color = (i == selectedIndex) ? YELLOW : WHITE;
@@ -71,7 +71,7 @@ void Menu::run() {
     EndDrawing();
   }
 
-  //CloseWindow();
+  // CloseWindow();
 }
 
 void drawControlsScreen() {
@@ -79,7 +79,7 @@ void drawControlsScreen() {
     BeginDrawing();
     ClearBackground(BLACK);
     DrawText("CONTROLES", 200, 50, 30, WHITE);
-    DrawText("WASD / Flechas  - Mover", 180, 130, 20, LIGHTGRAY);
+    DrawText("WASD / Flechas - Mover", 180, 130, 20, LIGHTGRAY);
     DrawText("Z              - Deshacer", 180, 160, 20, LIGHTGRAY);
     DrawText("R              - Reiniciar nivel", 180, 190, 20, LIGHTGRAY);
     DrawText("M              - Volver al menú", 180, 220, 20, LIGHTGRAY);

@@ -1,8 +1,7 @@
 // Copyright 2025 Josías Orozco <josias.orozco@ucr.ac.cr>
 // Esteban Higuera <esteban.higuera@ucr.ac.cr> CC-BY-4.0
-#include "Game.hpp"
-
 #include <algorithm>
+#include "Game.hpp"
 
 //* Métodos principales */
 
@@ -37,13 +36,6 @@ void Game::run() {
     update();
     draw();
   }
-}
-
-/**
- * @brief Finaliza la ejecución del juego.
- */
-void Game::destroy() {
-  //CloseWindow();
 }
 
 
@@ -121,7 +113,7 @@ void Game::loadLevel(const std::string& filename) {
       tags[e] = Tag{name};
       int id = tileIDs.count(name) ? tileIDs[name] : 0;
       renders[e] = Renderable{id};
-      map[r][c]=name;
+      map[r][c] = name;
     }
   }
 
@@ -183,7 +175,6 @@ void Game::update() {
   if (!keyWasPressed) return;
   saveGameState();
 
-  bool anyTextMoved = false;
   std::set<Entity> moved;
 
   for (Entity e : controllables) {
@@ -197,11 +188,6 @@ void Game::update() {
       continue;
     }
 
-    // Detectar si habrá movimiento de algún texto antes de mover
-    if (willMoveText(pos.row, pos.col, pdata.dir.dRow, pdata.dir.dCol)) {
-      anyTextMoved = true;
-    }
-
     if (canMoveChain(newRow, newCol, pdata.dir.dRow, pdata.dir.dCol)) {
       moveChain(pos.row, pos.col, pdata.dir.dRow, pdata.dir.dCol, &moved);
 
@@ -213,21 +199,17 @@ void Game::update() {
 
     updatePlayerDir(e, 0, 0);
   }
+  rules.clear();
+  attributes.clear();
+  controllables.clear();
+  playersData.clear();
 
-  
-    rules.clear();
-    attributes.clear();
-    controllables.clear();
-    playersData.clear();
-
-    for (int r = 0; r < (int)map.size(); ++r) {
-      for (int c = 0; c < (int)map[0].size(); ++c) {
-        wordHandler(r, c);
-      }
+  for (int r = 0; r < (int)map.size(); ++r) {
+    for (int c = 0; c < (int)map[0].size(); ++c) {
+      wordHandler(r, c);
     }
-    applyRules();
-  
-
+  }
+  applyRules();
   checkSpecialEffects();
 
   keyWasPressed = false;
@@ -246,50 +228,6 @@ void Game::updatePlayerDir(Entity e, int dRow, int dCol) {
   }
 }
 
-/**
- * @brief Detecta si en una cadena de movimientos se empujará una entidad
- * tipo palabra.
- * 
- * @param row Posición inicial en las filas.
- * @param col Posición inicial en las columnas.
- * @param dRow Cambio de direccion en las filas.
- * @param dCol Cambio de direccion en las columnas.
- * 
- * @return `true` si moverá una palabra, de lo contrario devuelve `false`.
- */
-bool Game::willMoveText(int row, int col, int dRow, int dCol) const {
-  // Empieza desde la posicion a moverse.
-  int r = row + dRow;
-  int c = col + dCol;
-
-  // Analiza la cadena.
-  while (r >= 0 && r < (int)map.size() && c >= 0 && c < (int)map[0].size()) {
-    // Extrae las entidades de la posicion a moverse.
-    std::vector<Entity> entities = this->idFromPos(r, c);
-    if (entities.empty()) return false;
-
-    bool foundText = false;
-    for (Entity e : entities) {
-      if (attributes.count(e) && attributes.at(e).isInert) continue;
-      std::string tag = tags.at(e).tag;
-      bool isTextEntity = isText(r, c);
-      bool isPushable = (attributes.count(e) && attributes.at(e).isPush)
-        || isTextEntity;
-
-      if (isTextEntity) return true;
-      if (attributes.count(e) && attributes.at(e).isStop) return false;
-      if (!isPushable) return false;
-
-      foundText = true;
-    }
-
-    if (!foundText) return false;
-    r += dRow;
-    c += dCol;
-  }
-
-  return false;
-}
 
 /**
  * @brief Detecta si puede empujar una cadena de objetos con base a sus
@@ -471,7 +409,7 @@ void Game::checkSpecialEffects() {
     for (Entity other : others) {
       if (e == other) continue;
       bool sinkInvolved = (attributes.count(e) && attributes.at(e).isSink)
-                        || (attributes.count(other) && attributes.at(other).isSink);
+        || (attributes.count(other) && attributes.at(other).isSink);
       if (sinkInvolved) {
         sinkToRemove.insert(e);
         sinkToRemove.insert(other);
@@ -499,7 +437,7 @@ void Game::checkSpecialEffects() {
       if (e == other) continue;
       if (attributes.count(other) && attributes[other].isHot) {
         meltToRemove.insert(e);
-        break; // Basta con que toque una HOT
+        break;  // Basta con que toque una HOT
       }
     }
   }
@@ -512,7 +450,6 @@ void Game::checkSpecialEffects() {
     renders.erase(e);
     attributes.erase(e);
   }
-
 }
 
 /**
@@ -548,7 +485,8 @@ void Game::draw() {
   drawControllables();
 
   if (gameWon) {
-    DrawText("¡Ganaste!", screenW / 2 - MeasureText("¡Ganaste!", 40) / 2, screenH / 2 - 20, 40, YELLOW);
+    DrawText("¡Ganaste!", screenW / 2 - MeasureText("¡Ganaste!", 40) / 2,
+      screenH / 2 - 20, 40, YELLOW);
   }
 
   EndDrawing();
@@ -569,7 +507,7 @@ void Game::drawMap() {
   }
 
   // Ordenar antes de dibujar (si no se ha hecho antes de frame)
-  //sortEntities();
+  // sortEntities();
 
   // Dibuja las entidades en orden de prioridad
   for (Entity e : renderOrder) {
@@ -683,21 +621,23 @@ void Game::applyRules() {
       if (subject == "EMPTY") continue;
 
       std::string objectTag = subject;
-      if (subject.size() > 2 && subject.compare(subject.size() - 2, 2, "_t") == 0) {
+      if (subject.size() > 2 && subject.compare(subject.size() - 2, 2, "_t")
+        == 0) {
         objectTag = subject.substr(0, subject.size() - 2);
         if (objectTag == "IS" || objectTag == "AND") {
           return;
         }
       }
 
-      if (property == "YOU" || property == "WIN" || property == "STOP" || 
-          property == "PUSH" || property == "HOT" || property == "SINK" || 
+      if (property == "YOU" || property == "WIN" || property == "STOP" ||
+          property == "PUSH" || property == "HOT" || property == "SINK" ||
           property == "DEFEAT" || property == "MELT") {
         // Se aplicarán más adelante
         continue;
       } else {
         std::string cleanProperty = property;
-        if (property.size() > 2 && property.compare(property.size() - 2, 2, "_t") == 0) {
+        if (property.size() > 2 && property.compare(property.size() - 2, 2,
+          "_t") == 0) {
           cleanProperty = property.substr(0, property.size() - 2);
         }
         transformations.emplace_back(objectTag, cleanProperty);
@@ -722,7 +662,8 @@ void Game::applyRules() {
   for (const auto& [subject, properties] : rules) {
     for (const std::string& property : properties) {
       std::string objectTag = subject;
-      if (subject.size() > 2 && subject.compare(subject.size() - 2, 2, "_t") == 0) {
+      if (subject.size() > 2 && subject.compare(subject.size() - 2, 2, "_t")
+        == 0) {
         objectTag = subject.substr(0, subject.size() - 2);
       }
 
@@ -748,10 +689,10 @@ void Game::applyRules() {
           } else if (property == "MELT") {
             attributes[e].isMelt = true;
           }
-          }
         }
       }
     }
+  }
 
   // Todos los *_t son PUSH
   for (const auto& [e, tag] : tags) {
@@ -796,7 +737,8 @@ void Game::wordHandler(int row, int col) {
     std::string propertyStr = wordToProperty(property);
     if (!propertyStr.empty()) {
       rules[subject].push_back(propertyStr);
-      std::cout << "Regla detectada: " << subject << " IS " << propertyStr << "\n";
+      std::cout << "Regla detectada: " << subject << " IS " << propertyStr
+        << "\n";
     }
   }
 
@@ -811,7 +753,8 @@ void Game::wordHandler(int row, int col) {
     std::string propertyStr = wordToProperty(property);
     if (!propertyStr.empty()) {
       rules[subject].push_back(propertyStr);
-      std::cout << "Regla detectada: " << subject << " IS " << propertyStr << "\n";
+      std::cout << "Regla detectada: " << subject << " IS " << propertyStr
+        << "\n";
     }
   }
 }
@@ -985,131 +928,130 @@ bool Game::inBoundaries(int row, int col) const {
  * @brief Imprime un dump en consola con la información del juego.
  */
 void Game::printContainers() const {
-    std::cout << "\n=== GAME CONTAINERS DUMP ===\n";
+  std::cout << "\n=== GAME CONTAINERS DUMP ===\n";
 
-    // Recolectar todas las entidades únicas de forma segura
-    std::set<Entity> allEntities;
-    for (const auto& pair : positions) allEntities.insert(pair.first);
-    for (const auto& pair : tags) allEntities.insert(pair.first);
-    for (const auto& pair : attributes) allEntities.insert(pair.first);
-    for (const auto& pair : playersData) allEntities.insert(pair.first);
-    for (const auto& pair : renders) allEntities.insert(pair.first);
-    for (Entity e : controllables) allEntities.insert(e);
+  // Recolectar todas las entidades únicas de forma segura
+  std::set<Entity> allEntities;
+  for (const auto& pair : positions) allEntities.insert(pair.first);
+  for (const auto& pair : tags) allEntities.insert(pair.first);
+  for (const auto& pair : attributes) allEntities.insert(pair.first);
+  for (const auto& pair : playersData) allEntities.insert(pair.first);
+  for (const auto& pair : renders) allEntities.insert(pair.first);
+  for (Entity e : controllables) allEntities.insert(e);
 
-    std::cout << "Total entities detected across all containers: "
-      << allEntities.size() << "\n\n";
+  std::cout << "Total entities detected across all containers: "
+    << allEntities.size() << "\n\n";
 
-    // Estadísticas de cada contenedor
-    std::cout << "Container sizes:\n";
-    std::cout << "- positions:    " << positions.size() << "\n";
-    std::cout << "- tags:         " << tags.size() << "\n";
-    std::cout << "- attributes:   " << attributes.size() << "\n";
-    std::cout << "- playersData:  " << playersData.size() << "\n";
-    std::cout << "- renders:      " << renders.size() << "\n";
-    std::cout << "- controllables:" << controllables.size() << "\n\n";
+  // Estadísticas de cada contenedor
+  std::cout << "Container sizes:\n";
+  std::cout << "- positions:    " << positions.size() << "\n";
+  std::cout << "- tags:         " << tags.size() << "\n";
+  std::cout << "- attributes:   " << attributes.size() << "\n";
+  std::cout << "- playersData:  " << playersData.size() << "\n";
+  std::cout << "- renders:      " << renders.size() << "\n";
+  std::cout << "- controllables:" << controllables.size() << "\n\n";
 
-    // Imprimir cada entidad con sus datos
-    for (Entity e : allEntities) {
-        std::cout << "Entity " << e << ":\n";
+  // Imprimir cada entidad con sus datos
+  for (Entity e : allEntities) {
+    std::cout << "Entity " << e << ":\n";
 
-        // Position
-        auto posIt = positions.find(e);
-        if (posIt != positions.end()) {
-            std::cout << "  Position: (" << posIt->second.row << ", "
-              << posIt->second.col << ")\n";
-        } else {
-            std::cout << "  Position: MISSING\n";
-        }
-
-        // Tag
-        auto tagIt = tags.find(e);
-        if (tagIt != tags.end()) {
-            std::cout << "  Tag: \"" << tagIt->second.tag << "\"\n";
-        } else {
-            std::cout << "  Tag: MISSING\n";
-        }
-
-        // Attributes
-        auto attrIt = attributes.find(e);
-        if (attrIt != attributes.end()) {
-            const Attributes& a = attrIt->second;
-            std::cout << "  Attributes: ["
-                      << "INERT=" << a.isInert << " "
-                      << "WIN=" << a.isWin << " "
-                      << "STOP=" << a.isStop << " "
-                      << "PUSH=" << a.isPush << " "
-                      << "HOT=" << a.isHot << " "
-                      << "SINK=" << a.isSink << " "
-                      << "DEFEAT=" << a.isDefeat << "]\n";
-        } else {
-            std::cout << "  Attributes: NONE\n";
-        }
-
-        // PlayerData
-        auto pdIt = playersData.find(e);
-        if (pdIt != playersData.end()) {
-            std::cout << "  PlayerData: pos(" << pdIt->second.pos.row << ","
-                      << pdIt->second.pos.col << ") dir("
-                      << pdIt->second.dir.dRow << ","
-                      << pdIt->second.dir.dCol << ")\n";
-        }
-
-        // Renderable
-        auto rendIt = renders.find(e);
-        if (rendIt != renders.end()) {
-            std::cout << "  Renderable: spriteId="
-              << rendIt->second.spriteId << "\n";
-        }
-
-        // Controllable
-        if (controllables.count(e)) {
-            std::cout << "  CONTROLLABLE\n";
-        }
-
-        // Reglas que afectan a esta entidad (por etiqueta)
-        if (tagIt != tags.end()) {
-            const std::string& tag = tagIt->second.tag;
-            for (const auto& [subject, props] : rules) {
-              if (subject == tag) {
-                for (const auto& property : props) {
-                  std::cout << "  Rule: " << subject << " IS " << property << "\n";
-                }
-              }
-            }
-        }
-
-        std::cout << std::endl;
+    // Position
+    auto posIt = positions.find(e);
+    if (posIt != positions.end()) {
+      std::cout << "  Position: (" << posIt->second.row << ", "
+        << posIt->second.col << ")\n";
+    } else {
+      std::cout << "  Position: MISSING\n";
     }
 
-    // Imprimir reglas globales
-    std::cout << "\nGlobal Rules:\n";
-    for (const auto& [subject, props] : rules) {
-      for (const auto& property : props) {
-        std::cout << "- " << subject << " IS " << property << "\n";
+    // Tag
+    auto tagIt = tags.find(e);
+    if (tagIt != tags.end()) {
+      std::cout << "  Tag: \"" << tagIt->second.tag << "\"\n";
+    } else {
+      std::cout << "  Tag: MISSING\n";
+    }
+
+    // Attributes
+    auto attrIt = attributes.find(e);
+    if (attrIt != attributes.end()) {
+      const Attributes& a = attrIt->second;
+      std::cout << "  Attributes: ["
+                << "INERT=" << a.isInert << " "
+                << "WIN=" << a.isWin << " "
+                << "STOP=" << a.isStop << " "
+                << "PUSH=" << a.isPush << " "
+                << "HOT=" << a.isHot << " "
+                << "SINK=" << a.isSink << " "
+                << "DEFEAT=" << a.isDefeat << "]\n";
+    } else {
+      std::cout << "  Attributes: NONE\n";
+    }
+
+    // PlayerData
+    auto pdIt = playersData.find(e);
+    if (pdIt != playersData.end()) {
+      std::cout << "  PlayerData: pos(" << pdIt->second.pos.row << ","
+                << pdIt->second.pos.col << ") dir("
+                << pdIt->second.dir.dRow << ","
+                << pdIt->second.dir.dCol << ")\n";
+    }
+
+    // Renderable
+    auto rendIt = renders.find(e);
+    if (rendIt != renders.end()) {
+      std::cout << "  Renderable: spriteId="
+        << rendIt->second.spriteId << "\n";
+    }
+
+    // Controllable
+    if (controllables.count(e)) {
+      std::cout << "  CONTROLLABLE\n";
+    }
+
+    // Reglas que afectan a esta entidad (por etiqueta)
+    if (tagIt != tags.end()) {
+      const std::string& tag = tagIt->second.tag;
+      for (const auto& [subject, props] : rules) {
+        if (subject == tag) {
+          for (const auto& property : props) {
+            std::cout << "  Rule: " << subject << " IS " << property
+              << "\n";
+          }
+        }
       }
     }
+    std::cout << std::endl;
+  }
 
-    // Imprimir configuración de tiles
-    std::cout << "\nTile Configuration:\n";
-    std::cout << "Texture: " << (tiles.texture.id ? "LOADED" : "MISSING")
+  // Imprimir reglas globales
+  std::cout << "\nGlobal Rules:\n";
+  for (const auto& [subject, props] : rules) {
+    for (const auto& property : props) {
+      std::cout << "- " << subject << " IS " << property << "\n";
+    }
+  }
+
+  // Imprimir configuración de tiles
+  std::cout << "\nTile Configuration:\n";
+  std::cout << "Texture: " << (tiles.texture.id ? "LOADED" : "MISSING")
+    << "\n";
+  std::cout << "Tile size: " << tiles.width << "x" << tiles.height << "\n";
+  std::cout << "Grid: " << tiles.rows << " rows, " << tiles.cols << " cols\n";
+
+  std::cout << "\nTile Mappings:\n";
+  for (const auto& mapping : tileIDs) {
+    std::cout << "\"" << mapping.first << "\" -> " << mapping.second
       << "\n";
-    std::cout << "Tile size: " << tiles.width << "x" << tiles.height << "\n";
-    std::cout << "Grid: " << tiles.rows << " rows, " << tiles.cols << " cols\n";
+  }
 
-    std::cout << "\nTile Mappings:\n";
-    for (const auto& mapping : tileIDs) {
-        std::cout << "\"" << mapping.first << "\" -> " << mapping.second
-          << "\n";
+  for (int r = 0; r < (int)map.size(); ++r) {
+    for (int c = 0; c < (int)map[0].size(); ++c) {
+      std::cout << map[r][c] << " ";
     }
-
-    for (int r = 0; r < (int)map.size(); ++r) {
-      for (int c = 0; c < (int)map[0].size(); ++c) {
-        std::cout << map[r][c] << " ";
-      }
-      std::cout << "\n";
-    }
-
-    std::cout << "=== END OF DUMP ===\n\n";
+    std::cout << "\n";
+  }
+  std::cout << "=== END OF DUMP ===\n\n";
 }
 
 /**
@@ -1125,29 +1067,27 @@ void Game::sortEntities() {
 
     if (tag == "EMPTY") {
       priority = 0;
-    }
-    else if (attributes.count(e) && attributes.at(e).isInert) {
+    } else if (attributes.count(e) && attributes.at(e).isInert) {
       priority = 1;
-    }
-    else if (attributes.count(e) && (
-      attributes.at(e).isStop || attributes.at(e).isWin || attributes.at(e).isHot ||
-      attributes.at(e).isSink || attributes.at(e).isDefeat || attributes.at(e).isMelt)) {
+    } else if (attributes.count(e) && (
+      attributes.at(e).isStop || attributes.at(e).isWin
+      || attributes.at(e).isHot || attributes.at(e).isSink
+      || attributes.at(e).isDefeat || attributes.at(e).isMelt)) {
       priority = 2;
-    }
-    else if (attributes.count(e) && attributes.at(e).isPush) {
+    } else if (attributes.count(e) && attributes.at(e).isPush) {
       priority = 3;
-    }
-    else if (!tag.empty() && tag.size() > 2 && tag.substr(tag.size() - 2) == "_t") {
+    } else if (!tag.empty() && tag.size() > 2 && tag.substr(tag.size() - 2)
+      == "_t") {
       priority = 4;
-    }
-    else if (controllables.count(e)) {
+    } else if (controllables.count(e)) {
       priority = 5;
     }
 
     sortedList.emplace_back(priority, e);
   }
 
-  std::sort(sortedList.begin(), sortedList.end(), [](const auto& a, const auto& b) {
+  std::sort(sortedList.begin(), sortedList.end(), [](const auto& a,
+    const auto& b) {
     return a.first < b.first;
   });
 
@@ -1191,9 +1131,12 @@ void Game::drawWinScreen() {
   BeginDrawing();
   ClearBackground(DARKPURPLE);
 
-  DrawText("¡Ganaste!", GetScreenWidth() / 2 - MeasureText("¡Ganaste!", 40) / 2, 100, 40, YELLOW);
-  DrawText("Presiona R para reiniciar", GetScreenWidth() / 2 - MeasureText("Presiona R para reiniciar", 20) / 2, 200, 20, WHITE);
-  DrawText("Presiona M para volver al menú", GetScreenWidth() / 2 - MeasureText("Presiona M para volver al menú", 20) / 2, 240, 20, WHITE);
+  DrawText("¡Ganaste!", GetScreenWidth() / 2 - MeasureText("¡Ganaste!", 40) / 2,
+    100, 40, YELLOW);
+  DrawText("Presiona R para reiniciar", GetScreenWidth() / 2
+    - MeasureText("Presiona R para reiniciar", 20) / 2, 200, 20, WHITE);
+  DrawText("Presiona M para volver al menú", GetScreenWidth() / 2
+    - MeasureText("Presiona M para volver al menú", 20) / 2, 240, 20, WHITE);
 
   EndDrawing();
 }
